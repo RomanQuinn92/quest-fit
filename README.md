@@ -1,10 +1,10 @@
 # Quest Fit
 
-A no-judgement fitness app that turns your health into a character sheet: Constitution, Strength, Agility, Stamina and Wisdom, scored 1 to 100 where 50 is average. 15-minute calisthenics workouts, a plate-style meal logger, weekly weigh-ins and measurable quests.
+A no-judgement fitness app that turns your health into a character sheet: Constitution, Strength, Agility and Stamina, scored 1 to 100 where 50 is average. 15-minute calisthenics workouts, a plate-style meal logger, weekly weigh-ins and measurable quests.
 
 Open the GitHub Pages link in Safari on iPhone, tap Share, then **Add to Home Screen**. Data is saved on your phone first. Create an account (username and password) in Settings to sync it to the cloud and use it on any phone. When you create the account you pick and answer 3 recovery questions. **Forgot password?** on the log-in screen asks one at random; 3 wrong answers moves to the next question, and missing all 3 locks resets for an hour.
 
-**Friends:** Settings > Friends shows your friend code. Tap **Invite a friend** to send a link, or have them type the code. Friends can compare only the five character stats (Constitution, Strength, Agility, Stamina, Wisdom), never meals, workouts or weight.
+**Friends:** Settings > Friends shows your friend code. Tap **Invite a friend** to send a link, or have them type the code. Friends can compare only the four character stats (Constitution, Strength, Agility, Stamina), never meals, workouts or weight.
 
 ## Accounts
 
