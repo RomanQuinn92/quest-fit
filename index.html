@@ -219,6 +219,8 @@ nav.tabs button.on span{background:var(--cy);box-shadow:0 0 10px var(--cy)}
 .verdict{border-radius:4px}
 .prog b{background:linear-gradient(90deg,var(--o),var(--cy))}
 #stats .row b[style*="Chakra"]{color:var(--ink)}
+.welcome{text-align:center}.welcome .coach{margin-left:auto;margin-right:auto}.welcome h1{font-size:clamp(36px,9vw,52px);text-shadow:0 0 22px rgb(var(--o-rgb)/.45)}
+.wlogo{display:block;margin:0 auto 18px;border-radius:22px;box-shadow:0 0 28px rgb(var(--cy-rgb)/.35)}
 .linkish{background:none;border:0;padding:10px 4px;color:var(--cy);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .skins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .skin{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:3px;background:rgb(var(--bg-rgb)/.6);font-family:'Chakra Petch',sans-serif;text-transform:uppercase;letter-spacing:.06em;font-size:13px;text-align:left}
@@ -406,6 +408,16 @@ function acctCard(){
  if(!sbOn())return '';
  if(!sess)return `<div class="toggle" style="display:block"><div><b>Account</b><p class="mut">Save your progress online and pick it up on any phone.</p></div><div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="btn ghost" style="flex:1" data-act="acct" data-v="in">Log in</button><button class="btn" style="flex:1" data-act="acct" data-v="up">Create account</button></div></div>`;
  return `<div class="toggle" style="display:block"><div class="row sp"><div><b>Account</b><p class="mut">Signed in as <b style="color:var(--ink)">${esc(sess.u)}</b><br><span id="syncTxt" aria-live="polite">${syncText()}</span></p></div><button class="btn ghost" data-act="logout">${logoutWarn?'Log out anyway':'Log out'}</button></div>${logoutWarn?'<p style="margin-top:8px;color:var(--o)">Some changes haven’t reached your account yet, and logging out removes this phone’s copy. Connect to the internet first, or tap again to log out anyway.</p>':''}</div>`}
+let gate=false;
+function openWelcome(){
+ gate=true;conflict=null;const local=!S.sample&&!!S.profile;
+ $('#over').hidden=false;
+ $('#over').innerHTML=`<div class="wrap welcome" style="padding-top:max(48px,10vh)"><img src="icons/icon-192.png" alt="" width="96" height="96" class="wlogo"><h1>Quest Fit</h1>
+ <p class="coach" style="margin-top:10px">${local?`Welcome back, ${esc(S.profile.name)}. Create an account to keep your progress safe and use it on any phone.`:'Turn your health into a character sheet. Short workouts, simple meals, real quests. No judgement, ever.'}</p>
+ <div style="display:flex;flex-direction:column;gap:10px;margin-top:28px"><button class="btn wide" data-act="acct" data-v="up">Create account</button><button class="btn ghost wide" data-act="acct" data-v="in">Log in</button></div>
+ <p class="mut" style="margin-top:18px;text-align:center"><button type="button" class="linkish" data-act="gateskip">${local?'Not now':'Just looking'}</button></p>
+ ${local?'':'<p class="mut" style="text-align:center;font-size:14px">Peek at sample data first. You can make an account any time in Progress, Settings.</p>'}</div>`;
+ scrollTo(0,0)}
 function openAcct(m){
  acctMode=m;conflict=null;const up=m==='up';
  $('#over').hidden=false;
@@ -437,7 +449,7 @@ async function acctSubmit(){
  try{
   const j=await sbAuth(up?'signup':'token?grant_type=password',{email:u+'@'+SB_DOMAIN,password:p,...(up?{data:{username:u}}:{})});
   if(!j.access_token)throw {msg:'no session'};
-  keepSess(j,u);sess.syncedAt=0;saveSess(sess);logoutWarn=false;
+  keepSess(j,u);sess.syncedAt=0;saveSess(sess);logoutWarn=false;gate=false;
   if(up){if(!S.sample)await push();acctDone(S.sample?'Account created. Now let’s build your plan.':'Account created. Your progress is saved to it.');if(S.sample&&window.qfSetup)window.qfSetup();return}
   const r=await pull();
   if(!r){if(!S.sample)await push();acctDone('Logged in.');return}
@@ -457,11 +469,13 @@ async function logout(){
  const t=sess&&sess.at;saveSess(null);logoutWarn=false;syncErr=false;
  if(t)fetch(SB_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t}}).catch(()=>{});
  try{localStorage.removeItem(KEY)}catch(e){}
- S=sample();tab='today';render();scrollTo(0,0)}
+ S=sample();tab='today';render();openWelcome()}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v;
  if(a==='acct')openAcct(v);
- if(a==='acctx'){$('#over').hidden=true}
+ if(a==='acctx'){if(gate&&!sess)openWelcome();else $('#over').hidden=true}
+ if(a==='welcome')openWelcome();
+ if(a==='gateskip'){gate=false;$('#over').hidden=true}
  if(a==='logout')logout();
  if(a==='kpick'&&conflict){if(v==='cloud')adopt(conflict);else{sess.syncedAt=0;S.updatedAt=Date.now();writeLocal();push()}conflict=null;acctDone(v==='cloud'?'Switched to your account’s progress.':'Saved this phone’s progress to your account.')}
 });
@@ -609,7 +623,7 @@ function vToday(){
  const tip=TIPS[Math.floor(parse(today())/864e5)%TIPS.length];
  return `<header class="band"><div class="in"><h1>${hi}, ${esc(p.name)}</h1><p class="coach">${line}</p><div class="week">${days}</div><p class="legend">Filled circle = workout · small dot = meal logged</p></div></header>
  <div class="wrap">
- ${S.sample?`<div class="banner"><span>You’re looking at sample data.</span><button class="btn" data-act="setup">Start my plan</button></div>`:''}
+ ${S.sample?`<div class="banner"><span>You’re looking at sample data.</span><button class="btn" data-act="${sbOn()&&!sess?'welcome':'setup'}">Start my plan</button></div>`:''}
  ${(()=>{const out=[];const card=(h,b)=>`<div class="card" style="background:var(--g);color:#fff"><h3>${h}</h3><p style="margin-top:6px">${b}</p><button class="btn ghost" style="margin-top:12px;color:#fff;border-color:#fff" data-act="setup">Start my next quest</button></div>`;
   const lw2=lastW(),st=S.weighins[0];
   if(p.goal==='lose'&&p.start&&lw2&&st&&ago(p.start)>=p.weeks*7){const tgt=(p.longTarget&&p.longWeeks&&ago(p.start)>=p.longWeeks*7)?p.longTarget:p.target;const want=st.lb-tgt,lost=+(st.lb-lw2.lb).toFixed(1),pct=want>0?Math.round(lost/want*100):100,hit=lw2.lb<=tgt;out.push(card(hit?'You reached your goal!':pct>=60?'You came close!':'Goal day: look how far you\u2019ve come',hit?`You hit ${tgt} lb. That took real work. I\u2019m proud of you.${tgt===p.target&&p.longTarget?' Next stop: '+p.longTarget+' lb.':''}`:`You lost ${lost} lb of the ${+want.toFixed(1)} you aimed for (${pct}%). That\u2019s real progress, and you\u2019re closer than when you started.`))}
@@ -841,7 +855,7 @@ function rSetup(){
  const ST=steps();if(oi>=ST.length)oi=ST.length-1;const s=ST[oi],chip=(f,v,l)=>`<button type="button" class="chip ${String(getP(O,f))===String(v)?'on':''}" data-act="o" data-f="${f}" data-v="${v}">${l||v}</button>`;
  const inp=(f,ph,lab,num)=>`<div><label class="q" for="i-${f}" style="display:block">${lab}</label><input id="i-${f}" data-f="${f}" ${num?'type="number" inputmode="decimal"':'inputmode="numeric"'} placeholder="${ph}" value="${esc(getP(O,f))}"></div>`;
  let h='';
- if(s==='name')h=`<h1>Hey, I’m your coach.</h1><p class="coach" style="margin-top:10px">I’ll be your guide and your quest giver. A few quick questions and I’ll build your plan. No judgement, ever.</p><label class="q" for="oName" style="display:block">What should I call you?</label><input id="oName" data-f="name" value="${esc(O.name)}" autocomplete="given-name"><p class="q">How should I talk to you? <span class="mut" style="font-weight:400">(optional)</span></p><div class="chips">${chip('coachStyle','friendly','Friendly and encouraging')}${chip('coachStyle','direct','Direct and tough')}</div>${S.sample&&sbOn()?'<p class="mut" style="margin-top:16px">Already have an account? <button type="button" class="linkish" data-act="acct" data-v="in">Log in</button></p>':''}${S.sample?'<p class="mut" style="margin-top:8px;font-size:14px">Have a backup code instead? Tap “Just looking,” then go to Progress, Settings, Backup code to restore.</p>':''}`;
+ if(s==='name')h=`<h1>Hey, I’m your coach.</h1><p class="coach" style="margin-top:10px">I’ll be your guide and your quest giver. A few quick questions and I’ll build your plan. No judgement, ever.</p><label class="q" for="oName" style="display:block">What should I call you?</label><input id="oName" data-f="name" value="${esc(O.name)}" autocomplete="given-name"><p class="q">How should I talk to you? <span class="mut" style="font-weight:400">(optional)</span></p><div class="chips">${chip('coachStyle','friendly','Friendly and encouraging')}${chip('coachStyle','direct','Direct and tough')}</div>${S.sample&&sbOn()&&!sess?'<p class="mut" style="margin-top:16px">Already have an account? <button type="button" class="linkish" data-act="acct" data-v="in">Log in</button></p>':''}${S.sample?'<p class="mut" style="margin-top:8px;font-size:14px">Have a backup code instead? Tap “Just looking,” then go to Progress, Settings, Backup code to restore.</p>':''}`;
  if(s==='basics')h=`<h1>The basics</h1><p class="q">Sex</p><div class="chips">${chip('sex','Male')}${chip('sex','Female')}${chip('sex','Prefer not to say')}</div><div class="wrow"><div><p class="q">Age</p>${wheelH('age',AGES,O.age)}</div><div><p class="q">Height</p><div class="two">${wheelH('hFt',FT,O.hFt)}${wheelH('hIn',INS,O.hIn)}</div></div></div>${inp('weight','lb','Current weight',1)}`;
  if(s==='activity')h=`<h1>Your days</h1><p class="q">Right now, my days are mostly…</p><p id="actNow" style="font-family:'Chakra Petch',sans-serif;font-size:24px;font-weight:700;color:var(--cy);margin:8px 0 14px">${ACT[O.life]}</p><input type="range" class="act" min="0" max="4" step="1" data-f="life" value="${O.life}" aria-label="Activity level" aria-valuetext="${ACT[O.life]}"><div class="actl">${ACT.map((a,i)=>`<span class="${+O.life===i?'on':''}">${a}</span>`).join('')}</div>`;
  if(s==='interest')h=`<h1>How can I help?</h1><p class="q">I’m interested in…</p><div class="chips">${chip('focus','workouts','Working out')}${chip('focus','diet','Eating better')}${chip('focus','both','Both')}</div>${O.focus!=='workouts'?`<p class="q">How many meals do you usually eat a day?</p><div class="chips">${chip('mpd',2,'2')}${chip('mpd',3,'3')}${chip('mpd',4,'4 or more')}</div><p class="mut" style="margin-top:6px;font-size:14px">This sets your meal reminders. Snacks can always be added.</p>`:''}`;
@@ -1032,7 +1046,7 @@ document.addEventListener('submit',e=>{
 });
 
 render();requestAnimationFrame(frame);
-if(isNew)openSetup();
+if(sbOn()&&!sess)openWelcome();else if(isNew)openSetup();
 }
 </script>
 
