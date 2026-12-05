@@ -34,6 +34,7 @@ p{margin:0}
 button{font:inherit;color:inherit;cursor:pointer}
 input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;width:100%}
 input:focus{outline:2px solid var(--o);outline-offset:1px;border-color:transparent}
+input.bad,input.bad:focus{border-color:#ff6b6b;outline-color:#ff6b6b}
 .wrap{max-width:760px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px));padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .band{background:var(--o);color:var(--oink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px);padding-bottom:26px}
 .band .in{max-width:760px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
@@ -393,6 +394,7 @@ const MOVES={
   a:{h:[87,56],n:[80,72],p:[84,108],le:[74,86],lh:[72,100],lk:[120,110],lf:[140,141]},
   b:{h:[89,76],n:[82,92],p:[86,128],le:[62,92],lh:[72,100],lk:[122,122],lf:[140,141]}},
  superman:{name:'Superman',sec:2.6,cues:['Lie face down, arms out in front','Lift arms, chest and legs together','Squeeze your back, then lower slowly'],easy:'Lift arms only, then legs only',hard:'Hold each lift for 3 seconds',
+  spine:[0,-20],
   a:{h:[160,130],n:[145,135],p:[100,137],le:[165,137],lh:[185,137],lk:[70,138],lf:[40,138]},
   b:{h:[158,117],n:[143,126],p:[100,136],le:[163,118],lh:[183,108],lk:[70,132],lf:[42,124]}},
  climber:{name:'Mountain climbers',sec:1.2,cues:['Start in a high plank','Drive one knee toward your chest','Switch legs quickly, hips low'],easy:'Slow steps instead of runs',hard:'Go faster',
@@ -420,6 +422,7 @@ const MOVES={
   a:{h:[104,28],n:[102,44],p:[100,86],le:[106,30],lh:[110,14],re:[98,30],rh:[94,14],lk:[100,113],lf:[100,140]},
   b:{h:[155,86],n:[140,92],p:[95,112],le:[140,115],lh:[140,138],lk:[68,125],lf:[40,138]}},
  situp:{name:'Sit-up',sec:2.2,cues:['Lie back, knees bent, feet flat','Arms crossed on your chest','Curl all the way up, then lower with control'],easy:'Crunch: lift just your shoulders',hard:'Slow 3-second lowering',
+  spine:[10,30],
   a:{h:[52,128],n:[66,132],p:[108,134],le:[78,126],lh:[86,132],lk:[136,110],lf:[152,139]},
   b:{h:[98,78],n:[100,94],p:[108,134],le:[110,104],lh:[104,98],lk:[136,110],lf:[152,139]}},
  widepush:{name:'Wide push-up',sec:2.4,cues:['Hands a little wider than your shoulders','Body in one straight line','Lower your chest between your hands'],easy:'Wide push-up on your knees',hard:'Slow 3-second lowering',
@@ -474,6 +477,7 @@ const MOVES={
   a:{h:[100,28],n:[100,44],p:[100,86],le:[94,64],lh:[90,82],re:[108,62],rh:[118,52],lk:[100,113],lf:[78,100],rk:[100,113],rf:[100,140]},
   b:{h:[100,28],n:[100,44],p:[100,86],le:[108,62],lh:[118,52],re:[94,64],rh:[90,82],lk:[100,113],lf:[100,140],rk:[100,113],rf:[78,100]}},
  bicycle:{name:'Bicycle crunch',sec:1.8,cues:['On your back, hands behind your head','Bring one knee in as you twist the opposite elbow toward it','Switch sides like pedaling'],easy:'Keep feet higher, go slower',hard:'Slow and controlled',
+  spine:[30,30],twist:[-25,25],
   a:{h:[58,112],n:[70,120],p:[108,134],le:[62,104],lh:[54,112],lk:[96,104],lf:[118,108],rk:[140,124],rf:[168,126]},
   b:{h:[62,108],n:[72,118],p:[108,134],le:[66,100],lh:[58,108],lk:[140,124],lf:[168,126],rk:[96,104],rf:[118,108]}},
  deadbug:{name:'Dead bug',sec:3,cues:['On your back, arms up, knees bent over your hips','Lower one arm and the opposite leg toward the floor','Keep your lower back pressed down, then switch'],easy:'Move just the legs',hard:'Slow 3-second reach',
@@ -629,12 +633,21 @@ function openWelcome(){
  <p class="mut" style="margin-top:18px;text-align:center"><button type="button" class="linkish" data-act="gateskip">${local?'Not now':'Just looking'}</button></p>
  ${local?'':'<p class="mut" style="text-align:center;font-size:14px">Peek at sample data first. You can make an account any time in Settings.</p>'}</div>`;
  scrollTo(0,0)}
+const UHINT='3 to 20 letters, numbers or underscores.';
+function uProblem(raw,up){const v=raw.trim();if(!v)return '';
+ if(/\s/.test(v))return 'No spaces. Use an underscore instead, like tess_runs.';
+ const bad=[...new Set(v.replace(/[A-Za-z0-9_]/g,''))];if(bad.length)return `Only letters, numbers and underscores. Remove ${bad.map(c=>'“'+c+'”').join(' ')}.`;
+ if(up&&v.length<3)return `Too short: ${v.length} of at least 3 characters.`;return ''}
+function uCheck(){const i=$('#aU'),h=$('#aUHint');if(!i||!h)return;const up=acctMode==='up',v=i.value,p=uProblem(v,up);
+ i.setAttribute('aria-invalid',p?'true':'false');i.classList.toggle('bad',!!p);
+ if(p){h.textContent=p;h.style.color='#ff6b6b'}else if(up&&v.trim().length>=3){h.textContent=v.trim()!==v.trim().toLowerCase()?`Looks good. It’s saved as “${v.trim().toLowerCase()}”, so log in with that.`:'Looks good.';h.style.color='var(--g)'}else{h.textContent=up?UHINT:'';h.style.color=''}}
+document.addEventListener('input',e=>{if(e.target.id==='aU')uCheck()});
 function openAcct(m,preU,note){
  acctMode=m;conflict=null;const up=m==='up';
  $('#over').hidden=false;
  $('#over').innerHTML=`<div class="wrap" style="padding-top:28px"><h1>${up?'Create account':'Log in'}</h1><p class="coach" style="margin-top:10px">${up?'Pick a username and password. No email or phone number needed.':'Welcome back. Your progress is waiting.'}</p>
  <form id="acctForm" novalidate><label class="q" for="aU" style="display:block">Username</label><input id="aU" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" value="${esc(preU||'')}" required>
- ${up?'<p class="mut" style="margin-top:6px;font-size:14px">3 to 20 letters, numbers or underscores.</p>':''}
+ <p id="aUHint" class="mut" aria-live="polite" style="margin-top:6px;font-size:14px">${up?UHINT:''}</p>
  <label class="q" for="aP" style="display:block">Password</label><input id="aP" type="password" autocomplete="${up?'new-password':'current-password'}" required>
  ${up?'<label class="q" for="aP2" style="display:block">Confirm password</label><input id="aP2" type="password" autocomplete="new-password" required><p class="mut" style="margin-top:6px;font-size:14px">At least 8 characters.</p>'+rqFields():'<p style="text-align:right;margin-top:4px"><button type="button" class="linkish" data-act="forgot">Forgot password?</button></p>'}
  ${note?`<p role="status" style="margin-top:12px;color:var(--cy)">${esc(note)}</p>`:''}<p id="acctErr" role="alert" style="margin-top:12px;color:var(--o);min-height:1.5em"></p>
@@ -652,7 +665,7 @@ function authMsg(e){
 async function acctSubmit(){
  if(acctBusy)return;const err=$('#acctErr'),go=$('#acctGo'),up=acctMode==='up';
  const u=$('#aU').value.trim().toLowerCase(),p=$('#aP').value;
- if(!/^[a-z0-9_]{3,20}$/.test(u)){err.textContent='Usernames are 3 to 20 letters, numbers or underscores.';return}
+ if(!/^[a-z0-9_]{3,20}$/.test(u)){uCheck();err.textContent=uProblem($('#aU').value,true)||'Usernames are 3 to 20 letters, numbers or underscores.';$('#aU').focus();return}
  if(up&&p.length<8){err.textContent='Passwords need at least 8 characters.';return}
  if(up&&p!==$('#aP2').value){err.textContent='The passwords don’t match.';return}
  if(!p){err.textContent='Enter your password.';return}
@@ -668,7 +681,7 @@ async function acctSubmit(){
   if(!r){if(!S.sample)await push();acctDone('Logged in.');return}
   if(S.sample||!S.profile){adopt(r);acctDone('Welcome back, '+(S.profile?.name||u)+'.');return}
   conflict=r;showConflict()}
- catch(e){err.textContent=authMsg(e);if(go){go.disabled=false;go.textContent=up?'Create account':'Log in'}}
+ catch(e){const m=authMsg(e);err.textContent=m;if(/taken/.test(m)){const i=$('#aU'),h=$('#aUHint');if(i){i.classList.add('bad');i.setAttribute('aria-invalid','true');i.focus()}if(h){h.textContent=m;h.style.color='#ff6b6b'}}if(go){go.disabled=false;go.textContent=up?'Create account':'Log in'}}
  finally{acctBusy=false}}
 function acctDone(msg,quiet){$('#over').hidden=true;tab='today';render();updAcct();say(msg);if(!quiet)setTimeout(async()=>{publishStats();if(!(await checkPendingFriend(null)))checkRecovery()},0)}
 function showConflict(){
@@ -706,11 +719,12 @@ async function rpc(fn,args,auth=true){const h={apikey:SB_KEY,'Content-Type':'app
  const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args||{})});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){j=t}
  if(!r.ok)throw {...(j&&typeof j==='object'?j:{}),status:r.status};return j}
 const rqFields=()=>`<p class="q" style="margin-bottom:0">Recovery questions</p><p class="mut" style="margin-top:4px;font-size:14px">Pick 3 and answer each. If you forget your password, we’ll ask you one of them. Capital letters and extra spaces don’t matter.</p>
- ${[0,1,2].map(i=>`<label class="q" for="rqQ${i}" style="display:block;font-size:14px">Question ${i+1}</label><select id="rqQ${i}" class="rqQ">${RQS.map((q,j)=>`<option ${j===i?'selected':j<3?'disabled':''}>${esc(q)}</option>`).join('')}</select>
+ ${[0,1,2].map(i=>`<label class="q" for="rqQ${i}" style="display:block;font-size:14px">Question ${i+1}</label><select id="rqQ${i}" class="rqQ"><option value="" selected disabled>Select from the following</option>${RQS.map(q=>`<option>${esc(q)}</option>`).join('')}</select>
  <input id="rqA${i}" aria-label="Answer to question ${i+1}" placeholder="Your answer" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" style="margin-top:8px" required>`).join('')}`;
-function rqSync(){const ss=[...document.querySelectorAll('select.rqQ')];ss.forEach(s=>{const taken=ss.filter(o=>o!==s).map(o=>o.value);[...s.options].forEach(op=>op.disabled=taken.includes(op.value))})}
+function rqSync(){const ss=[...document.querySelectorAll('select.rqQ')];ss.forEach(s=>{const taken=ss.filter(o=>o!==s).map(o=>o.value);[...s.options].forEach(op=>op.disabled=op.value===''||taken.includes(op.value))})}
 document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('select.rqQ'))rqSync()});
 function rqRead(){const qs=[0,1,2].map(i=>$('#rqQ'+i).value),as=[0,1,2].map(i=>$('#rqA'+i).value);
+ if(qs.some(q=>!q))return {err:'Pick a question for each of the 3.'};
  if(new Set(qs).size<3)return {err:'Pick 3 different questions.'};
  if(as.some(a=>a.trim().length<2))return {err:'Answer all 3 questions (at least 2 characters each).'};
  return {qs,as}}
@@ -843,9 +857,70 @@ function say(t){if(!S.voice)return;try{speechSynthesis.cancel();const u=new Spee
 
 /* 3D line-art figure: each move's 2D poses become a 3D skeleton, drawn as a faceless neon line-art athlete */
 const FIG=(()=>{
- const RAD=Math.PI/180,f=n=>n.toFixed(1),F=p=>f(p[0])+' '+f(p[1]);
+ const RAD=Math.PI/180,DEG=180/Math.PI,f=n=>n.toFixed(1),F=p=>f(p[0])+' '+f(p[1]);
  const va=(p,q)=>[p[0]+q[0],p[1]+q[1],p[2]+q[2]],vs=(p,q)=>[p[0]-q[0],p[1]-q[1],p[2]-q[2]],vm=(p,k)=>[p[0]*k,p[1]*k,p[2]*k],vd=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2],
   vx=(p,q)=>[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]],vn=p=>{const l=Math.hypot(p[0],p[1],p[2])||1;return[p[0]/l,p[1]/l,p[2]/l]};
+ const sub2=(a,b)=>[a[0]-b[0],a[1]-b[1]],d2=(a,b)=>a[0]*b[0]+a[1]*b[1],x2=(a,b)=>a[0]*b[1]-a[1]*b[0],n2v=v=>{const l=Math.hypot(v[0],v[1])||1;return[v[0]/l,v[1]/l]},
+  ang2=(a,b)=>Math.atan2(x2(a,b),d2(a,b)),rot2=(v,t)=>[v[0]*Math.cos(t)-v[1]*Math.sin(t),v[0]*Math.sin(t)+v[1]*Math.cos(t)],cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+ /* JOINT MAP. Every angle is measured from the anatomical position (standing, arms at the sides, palms forward) and is
+    clamped to these ranges in degrees, [min, max]. The first motion named is positive. */
+ const ROM={
+  spineFlex:[-30,90],  // abs curl forward + / back arch -
+  spineSide:[-35,35],  // side bend
+  spineTwist:[-45,45], // trunk rotation
+  neckFlex:[-50,60],   // chin to chest + / look up -
+  neckSide:[-40,40],   // ear to shoulder
+  neckTurn:[-90,90],   // look left and right: 180 total
+  shFlex:[-60,180],    // arm forward and overhead + / behind the body -
+  shAbd:[-30,180],     // arm out to the side + / across the body -
+  shRot:[-90,70],      // internal + / external -
+  elbow:[0,145],       // hinge: folds toward the bicep only, never past straight
+  forearm:[-90,90],    // pronation + / supination -: 180 total
+  wrist:[-90,90],      // flexion + / extension -: 180 total
+  hipFlex:[-30,125],   // knee toward chest + / leg behind -
+  hipAbd:[-30,45],     // leg out to the side + / across -
+  hipRot:[-45,45],     // internal + / external -
+  knee:[0,140],        // hinge: folds toward the hamstring only, never past straight
+  ankle:[-60,30]};     // dorsiflexion (toes up) + / plantarflexion (point) -: 90 total
+ const LN={lum:17,tho:25,head:15,shW:8.5,shDrop:1.5,ua:20,fa:17,hand:5,hipW:5.2,th:28,sn:27,foot:9};
+ let LEN=LN;
+ const lim=(k,v)=>cl(v,ROM[k][0],ROM[k][1]);
+ const SIDES=[['l',-1],['r',1]];
+ // frame = {u: along the segment (toward the next joint), a: anterior, l: lateral}. turn rotates axis x toward axis y.
+ const turn=(Fr,x,y,t)=>{const r=t*RAD,co=Math.cos(r),si=Math.sin(r),o={...Fr};o[x]=va(vm(Fr[x],co),vm(Fr[y],si));o[y]=vs(vm(Fr[y],co),vm(Fr[x],si));return o};
+ const bend=(Fr,k,s)=>turn(turn(turn(Fr,'u','a',k[0]*s),'u','l',k[1]*s),'a','l',k[2]*s);
+ /* forward kinematics. pose = {p (pelvis), U (up), A (anterior), L (lateral, toward the r side), spine:[flex,side,twist],
+    neck:[flex,side,turn], arm:{l|r:[shFlex,shAbd,shRot,elbow,forearm,wrist]}, leg:{l|r:[hipFlex,hipAbd,hipRot,knee,ankle]}, hand:{l|r:world dir}} */
+ function fk(P){
+  const Z=P.s||1,LEN=Object.fromEntries(Object.entries(LN).map(([k,v])=>[k,v*Z]));
+  const J={},sp=P.spine||[0,0,0],nk=P.neck||[0,0,0],R={u:P.U,a:P.A,l:P.L};
+  const s3=[lim('spineFlex',sp[0]),lim('spineSide',sp[1]),lim('spineTwist',sp[2])];
+  const Lf=bend(R,s3,.4),Tf=bend(Lf,s3,.6);
+  J.p=P.p;J.m=va(J.p,vm(Lf.u,LEN.lum));J.n=va(J.m,vm(Tf.u,LEN.tho));
+  const Hf=bend(Tf,[lim('neckFlex',nk[0]),lim('neckSide',nk[1]),lim('neckTurn',nk[2])],1);
+  J.h=va(J.n,vm(Hf.u,LEN.head));J.R=R;J.L=Lf;J.T=Tf;J.H=Hf;
+  for(const[s,g] of SIDES){
+   const A=(P.arm&&P.arm[s])||[0,0,0,0,0,0];
+   const S=va(va(J.n,vm(Tf.l,g*LEN.shW)),vm(Tf.u,-LEN.shDrop));
+   let Fr={u:vm(Tf.u,-1),a:Tf.a,l:Tf.l};
+   Fr=turn(Fr,'u','a',lim('shFlex',A[0]));Fr=turn(Fr,'u','l',g*lim('shAbd',A[1]));Fr=turn(Fr,'a','l',-g*lim('shRot',A[2]));
+   const E=va(S,vm(Fr.u,LEN.ua));
+   let F2=turn(Fr,'u','a',lim('elbow',A[3]));const W=va(E,vm(F2.u,LEN.fa));
+   F2=turn(F2,'a','l',-g*lim('forearm',A[4]));
+   const F3=turn(F2,'u','a',lim('wrist',A[5]));
+   let hd=F3.u;const ov=P.hand&&P.hand[s];
+   if(ov){const d=vn(ov),co=vd(d,F2.u);hd=co>=0?d:vn(vs(d,vm(F2.u,co)))} // a hand direction never bends the wrist past 90
+   J[s+'s']=S;J[s+'e']=E;J[s+'h']=W;J[s+'hd']=va(W,vm(hd,LEN.hand));J[s+'th']=va(va(W,vm(hd,1.3)),vm(F3.l,g*2.2));
+   const G=(P.leg&&P.leg[s])||[0,0,0,0,0];
+   const I=va(J.p,vm(R.l,g*LEN.hipW));
+   let L1={u:vm(R.u,-1),a:R.a,l:R.l};
+   L1=turn(L1,'u','a',lim('hipFlex',G[0]));L1=turn(L1,'u','l',g*lim('hipAbd',G[1]));L1=turn(L1,'a','l',-g*lim('hipRot',G[2]));
+   const K=va(I,vm(L1.u,LEN.th));
+   const L2=turn(L1,'u','a',-lim('knee',G[3]));const An=va(K,vm(L2.u,LEN.sn));
+   const Ff=turn({u:L2.a,a:vm(L2.u,-1),l:L2.l},'u','a',lim('ankle',G[4]));
+   J[s+'i']=I;J[s+'k']=K;J[s+'f']=An;J[s+'t']=va(An,vm(Ff.u,LEN.foot));J[s+'fu']=Ff.a}
+  return J}
+ /* camera */
  let yaw=35;const PITCH=14*RAD;
  function proj(p){const c=Math.cos(yaw*RAD),sn=Math.sin(yaw*RAD),x=p[0],y=p[1]-100,z=p[2],x1=x*c+z*sn,z1=-x*sn+z*c;return[x1+100,y*Math.cos(PITCH)-z1*Math.sin(PITCH)+100,y*Math.sin(PITCH)+z1*Math.cos(PITCH)]}
  const camZ=v=>{const sn=Math.sin(yaw*RAD),c=Math.cos(yaw*RAD);return v[1]*Math.sin(PITCH)+(-v[0]*sn+v[2]*c)*Math.cos(PITCH)};
@@ -861,32 +936,23 @@ const FIG=(()=>{
  function limb(a,b,wa,wb,wm,tm){const[nx,ny,ux,uy,L]=n2(a,b),m=[a[0]+ux*L*tm,a[1]+uy*L*tm],k=2*wm-(wa+wb)/2;
   return `<path d="M${F(V2(a,nx,ny,wa))}Q${F(V2(m,nx,ny,k))} ${F(V2(b,nx,ny,wb))}L${F(V2(b,nx,ny,-wb))}Q${F(V2(m,nx,ny,-k))} ${F(V2(a,nx,ny,-wa))}Z"/>`+circ(a,wa)+circ(b,wb)}
  const line3=(pts,op)=>op<.04?'':`<path class="fd" d="M${pts.map(p=>F(proj(p))).join('L')}" opacity="${(op*.8).toFixed(2)}"/>`;
- const fill=q=>{q=Object.assign({},q);q.re=q.re||q.le;q.rh=q.rh||q.lh;q.rk=q.rk||q.lk;q.rf=q.rf||q.lf;return q};
- const mix=(a,b,t)=>{const o={};for(const k in a)o[k]=[a[k][0]+(b[k][0]-a[k][0])*t,a[k][1]+(b[k][1]-a[k][1])*t];return o};
- function to3(q,fr,dir){
-  const S=(p,l)=>fr?[p[0]-100,p[1],0]:[p[0]-100,p[1],l],J={dir,fr};
-  J.h=S(q.h,0);J.n=S(q.n,0);J.p=S(q.p,0);
-  for(const[s,g] of [['l',-1],['r',1]]){
-   J[s+'s']=fr?[J.n[0]+g*8.5,J.n[1]+1.5,0]:[J.n[0],J.n[1]+1.5,g*8.5];
-   J[s+'e']=S(q[s+'e'],g*9.5);J[s+'h']=S(q[s+'h'],g*9.5);
-   J[s+'i']=fr?[J.p[0]+g*5.2,J.p[1],0]:[J.p[0],J.p[1],g*5.2];
-   J[s+'k']=S(q[s+'k'],g*5.6);J[s+'f']=S(q[s+'f'],g*5.6)}
-  const sp=vn(vs(J.n,J.p));let r=fr?[1,0,0]:[0,0,1];r=vn(vs(r,vm(sp,vd(r,sp))));let fw=vn(vx(r,sp));if(!fr&&dir<0)fw=vm(fw,-1);
-  J.r=r;J.f=fw;return J}
+ /* drawing: chest follows the upper spine, belly and hips follow the lower spine */
  function body(J,db){
   const parts=[],add=(z,s,d)=>parts.push({z,s,d:d||''}),pz=p=>proj(p)[2];
   const cap=(a,b,wa,wb,wm,tm)=>limb(proj(a),proj(b),wa,wb,wm,tm);
-  const{r,f:fw}=J,c=t=>va(J.n,vm(vs(J.p,J.n),t));
-  const ring=(t,W,Dp,a0,a1,n)=>{const o=[],C=c(t);for(let i=0;i<=n;i++){const a=(n?a0+(a1-a0)*i/n:a0)*RAD;o.push(va(C,va(vm(r,W*Math.cos(a)),vm(fw,Dp*Math.sin(a)))))}return o};
-  const sect=T=>T.flatMap(([t,W,Dp])=>ring(t,W,Dp,0,360,18)).map(proj);
-  const vf=vis(fw),vb=vis(vm(fw,-1));
-  const det=line3([.06,.2,.34,.48,.58].map(t=>va(c(t),vm(fw,t<.4?5.5:4.7))),vf)
-   +line3([va(c(.03),vm(fw,4.4)),va(va(c(0),vm(r,7.6)),vm(fw,2.4))],vf)+line3([va(c(.03),vm(fw,4.4)),va(va(c(0),vm(r,-7.6)),vm(fw,2.4))],vf)
-   +line3(ring(.36,8.7,5.6,22,158,12),vf)+line3(ring(.5,7.4,4.9,62,118,4),vf*.8)+line3(ring(.58,6.9,4.6,64,116,4),vf*.8)
-   +line3([ring(.55,6.8,4.5,32,32,0)[0],ring(.86,7,4.8,64,64,0)[0]],vf*.8)+line3([ring(.55,6.8,4.5,148,148,0)[0],ring(.86,7,4.8,116,116,0)[0]],vf*.8)
-   +line3([.06,.3,.6,.9].map(t=>va(c(t),vm(fw,-4.6))),vb)+line3(ring(.14,8.6,5.2,-25,-75,6),vb*.8)+line3(ring(.14,8.6,5.2,-105,-155,6),vb*.8);
-  add((pz(J.n)+pz(J.p))/2,hpath(sect([[0,9.6,4.6],[.16,9.7,5.4],[.32,8.9,5.6],[.48,7.5,4.9],[.62,6.6,4.4]]))+hpath(sect([[.6,6.6,4.4],[.78,7.1,4.8],[.93,7,4.8],[1.07,5.6,4.3]])),det);
-  const u=vn(vs(J.h,J.n)),hf=vn(vs(fw,vm(u,vd(fw,u)))),rh=vn(vx(u,hf)),H=J.h;
+  const T=J.T,Lw=J.L,SN=LEN.tho/(LEN.tho+LEN.lum);
+  const c=t=>t<=SN?va(J.n,vm(vs(J.m,J.n),t/SN)):va(J.m,vm(vs(J.p,J.m),(t-SN)/(1-SN)));
+  const fr=t=>t<=SN?T:Lw,A_=t=>fr(t).a,R_=t=>fr(t).l;
+  const ring=(t,W,Dp,a0,a1,n)=>{const o=[],C=c(t),Fr=fr(t);for(let i=0;i<=n;i++){const a=(n?a0+(a1-a0)*i/n:a0)*RAD;o.push(va(C,va(vm(Fr.l,W*Math.cos(a)),vm(Fr.a,Dp*Math.sin(a)))))}return o};
+  const sect=S=>S.flatMap(([t,W,Dp])=>ring(t,W,Dp,0,360,18)).map(proj);
+  const vf=vis(T.a),vb=vis(vm(T.a,-1)),vl=vis(Lw.a);
+  const det=line3([.06,.2,.34,.48,.58].map(t=>va(c(t),vm(A_(t),t<.4?5.5:4.7))),vf)
+   +line3([va(c(.03),vm(A_(.03),4.4)),va(va(c(0),vm(R_(0),7.6)),vm(A_(0),2.4))],vf)+line3([va(c(.03),vm(A_(.03),4.4)),va(va(c(0),vm(R_(0),-7.6)),vm(A_(0),2.4))],vf)
+   +line3(ring(.36,8.7,5.6,22,158,12),vf)+line3(ring(.5,7.4,4.9,62,118,4),vf*.8)+line3(ring(.58,6.9,4.6,64,116,4),vl*.8)
+   +line3([ring(.55,6.8,4.5,32,32,0)[0],ring(.86,7,4.8,64,64,0)[0]],vl*.8)+line3([ring(.55,6.8,4.5,148,148,0)[0],ring(.86,7,4.8,116,116,0)[0]],vl*.8)
+   +line3([.06,.3,.6,.9].map(t=>va(c(t),vm(A_(t),-4.6))),vb)+line3(ring(.14,8.6,5.2,-25,-75,6),vb*.8)+line3(ring(.14,8.6,5.2,-105,-155,6),vb*.8);
+  add((pz(J.n)+pz(J.p))/2,hpath(sect([[0,9.6,4.6],[.16,9.7,5.4],[.32,8.9,5.6],[.48,7.5,4.9],[.6,6.6,4.4]]))+hpath(sect([[.6,6.6,4.4],[.78,7.1,4.8],[.93,7,4.8],[1.07,5.6,4.3]])),det);
+  const u=J.H.u,hf=J.H.a,rh=J.H.l,H=J.h;
   add(pz(va(J.n,vm(u,3))),cap(J.n,va(J.n,vm(u,6.5)),3,2.6,2.9,.5));
   const hp=proj(H),ring8=Array.from({length:20},(_,i)=>[hp[0]+8*Math.cos(i*Math.PI/10),hp[1]+8*Math.sin(i*Math.PI/10)]);
   const P3=(a,b,c2)=>va(va(va(H,vm(u,a)),vm(hf,b)),vm(rh,c2));
@@ -895,39 +961,116 @@ const FIG=(()=>{
   hd+=line3(Array.from({length:7},(_,i)=>{const a=(-55+i*110/6)*RAD;return P3(1.4,7.4*Math.cos(a),7.4*Math.sin(a))}),vis(hf)*.9);
   add(pz(H),hpath(ring8.concat(jaw)),hd);
   for(const g of[1,-1]){const e=P3(-1.6,-.6,g*7.9);add(pz(e)-.01*g,circ(proj(e),1.9))}
-  for(const[s,g] of [['l',-1],['r',1]]){
-   const Sh=J[s+'s'],E=J[s+'e'],Hd=J[s+'h'],Hi=J[s+'i'],K=J[s+'k'],Ft=J[s+'f'],fa=vn(vs(Hd,E));
-   const fd=J.fr?vn([g*.35,.12,-1]):vn([J.dir||1,.12,0]);
+  for(const[s] of SIDES){
+   const Sh=J[s+'s'],E=J[s+'e'],Hd=J[s+'h'],Hi=J[s+'i'],K=J[s+'k'],Ft=J[s+'f'];
    add(pz(Sh),circ(proj(Sh),4.3));
    add((pz(Sh)+pz(E))/2,cap(Sh,E,3.4,2.4,3.9,.32));
-   add((pz(E)+pz(Hd))/2,cap(E,Hd,2.4,1.6,2.9,.25)+cap(Hd,va(Hd,vm(fa,4.5)),1.8,1.3,2.1,.45)+cap(Hd,va(va(Hd,vm(fa,1.3)),vm(fw,2.4)),1,.8,1,.5));
+   add((pz(E)+pz(Hd))/2,cap(E,Hd,2.4,1.6,2.9,.25)+cap(Hd,J[s+'hd'],1.8,1.3,2.1,.45)+cap(Hd,J[s+'th'],1,.8,1,.5));
    add((pz(Hi)+pz(K))/2,cap(Hi,K,5,3.1,5.4,.28));
-   add((pz(K)+pz(Ft))/2,cap(K,Ft,3.1,1.7,3.7,.25)+cap(va(Ft,[0,-1,0]),va(Ft,vm(fd,7)),2,1.2,2,.4));
-   if(db)for(const w of[-1,1]){const pl=va(Hd,vm(r,w*5));add(pz(pl)-.02,`<g class="fdb">${cap(va(Hd,vm(r,-5)),va(Hd,vm(r,5)),1,1,1,.5)}${circ(proj(pl),3.6)}</g>`)}}
+   add((pz(K)+pz(Ft))/2,cap(K,Ft,3.1,1.7,3.7,.25)+cap(va(Ft,vm(J[s+'fu'],1)),J[s+'t'],2,1.2,2,.4));
+   if(db){const ax=T.l;for(const w of[-1,1]){const pl=va(Hd,vm(ax,w*5));add(pz(pl)-.02,`<g class="fdb">${cap(va(Hd,vm(ax,-5)),va(Hd,vm(ax,5)),1,1,1,.5)}${circ(proj(pl),3.6)}</g>`)}}}
   return parts.sort((a,b)=>b.z-a.z)}
+ /* keyframes to skeleton */
+ const fill=q=>{q=Object.assign({},q);q.re=q.re||q.le;q.rh=q.rh||q.lh;q.rk=q.rk||q.lk;q.rf=q.rf||q.lf;return q};
+ const mix=(a,b,t)=>{const o={};for(const k in a)o[k]=[a[k][0]+(b[k][0]-a[k][0])*t,a[k][1]+(b[k][1]-a[k][1])*t];return o};
+ const lerpP=(v,t)=>v==null?0:Array.isArray(v)?v[0]+(v[1]-v[0])*t:v;
+ // Which way a side-view body faces: knees fold back, elbows fold forward, hips and shoulders mostly flex forward.
+ function facing(a,b){let v=0;
+  for(const q of[a,b])for(const s of['l','r']){
+   const th=sub2(q[s+'k'],q.p),sh=sub2(q[s+'f'],q[s+'k']),inf=sub2(q.p,q.n),ua=sub2(q[s+'e'],q.n),fa=sub2(q[s+'h'],q[s+'e']);
+   v+=ang2(th,sh);v-=.4*ang2(ua,fa);
+   const h=ang2(inf,th);v-=Math.sign(h)*Math.max(0,Math.abs(h)-.35);
+   const sa=ang2(inf,ua);v-=Math.sign(sa)*Math.max(0,Math.abs(sa)-.9)}
+  if(Math.abs(v)>.15)return Math.sign(v);
+  const hx=(a.lh[0]+a.rh[0])/2-a.n[0];if(Math.abs(hx)>3)return Math.sign(hx);
+  return Math.abs(a.h[0]-a.p[0])>3?Math.sign(a.h[0]-a.p[0]):1}
+ // two-bone reach in the side plane; fold(u) is the side the second bone folds toward
+ function reach(S,T,L1,L2,fold){const d=sub2(T,S),D=cl(Math.hypot(d[0],d[1]),Math.abs(L1-L2)+.5,L1+L2-.02),dh=n2v(d);
+  const phi=Math.PI-Math.acos(cl((L1*L1+L2*L2-D*D)/(2*L1*L2),-1,1)),al=Math.acos(cl((L1*L1+D*D-L2*L2)/(2*L1*D),-1,1));let best=null;
+  for(const sg of[1,-1]){const u=rot2(dh,sg*al),a=fold(u),fd=[u[0]*Math.cos(phi)+a[0]*Math.sin(phi),u[1]*Math.cos(phi)+a[1]*Math.sin(phi)];
+   const e=[S[0]+u[0]*L1+fd[0]*L2-T[0],S[1]+u[1]*L1+fd[1]*L2-T[1]],er=Math.hypot(e[0],e[1]);if(!best||er<best.er)best={u,phi,er,fd}}
+  return best}
+ // when the shoulder or hip hits its limit, aim the lower bone at the target instead
+ function refit(S,T,u0,a0,deg,L1,fold,hinge){const r=deg*RAD,u=[u0[0]*Math.cos(r)+a0[0]*Math.sin(r),u0[1]*Math.cos(r)+a0[1]*Math.sin(r)],E=[S[0]+u[0]*L1,S[1]+u[1]*L1],d=n2v(sub2(T,E)),a=fold(u);
+  const phi=cl(Math.atan2(d2(d,a),d2(d,u)),0,ROM[hinge][1]*RAD);return{u,phi,fd:[u[0]*Math.cos(phi)+a[0]*Math.sin(phi),u[1]*Math.cos(phi)+a[1]*Math.sin(phi)]}}
+ const FLOOR=141,wrap=(v,k)=>{const[lo,hi]=ROM[k],dist=x=>x<lo?lo-x:x>hi?x-hi:0;return[v,v+360,v-360].sort((x,y)=>dist(x)-dist(y))[0]};
+ function side(m,q,st,t){
+  const Z=st.s||1;LEN=Object.fromEntries(Object.entries(LN).map(([k,v])=>[k,v*Z]));
+  const k=st.k,P2=x=>[x[0]-100,x[1]],ant=v=>[-v[1]*k,v[0]*k],neg=v=>[-v[0],-v[1]];
+  const sp=lerpP(m.spine,t),tw=lerpP(m.twist,t),C=n2v(sub2(q.n,q.p)),hs=sp/2*RAD,aC=ant(C);
+  const Ur=n2v([C[0]*Math.cos(hs)-aC[0]*Math.sin(hs),C[1]*Math.cos(hs)-aC[1]*Math.sin(hs)]),Ar=ant(Ur);
+  const pose={s:Z,p:[q.p[0]-100,q.p[1],0],U:[Ur[0],Ur[1],0],A:[Ar[0],Ar[1],0],L:[0,0,1],spine:[sp,0,tw],neck:[0,0,lerpP(m.look,t)],arm:{},leg:{},hand:{}};
+  const J=fk(pose),Tu=[J.T.u[0],J.T.u[1]],Ta=[J.T.a[0],J.T.a[1]];
+  const hn=n2v(sub2(q.h,q.n));pose.neck[0]=Math.atan2(d2(hn,Ta),d2(hn,Tu))*DEG;
+  const foldA=u=>neg(ant(u)); // a limb's front surface in the side plane
+  for(const[s] of SIDES){
+   const S=[J[s+'s'][0],J[s+'s'][1]],Th=P2(q[s+'h']);let r=reach(S,Th,LEN.ua,LEN.fa,foldA);
+   let sa=wrap(Math.atan2(d2(r.u,Ta),d2(r.u,neg(Tu)))*DEG,'shFlex');
+   if(sa!==lim('shFlex',sa)){sa=lim('shFlex',sa);r=refit(S,Th,neg(Tu),Ta,sa,LEN.ua,foldA,'elbow')}
+   pose.arm[s]=[sa,0,0,r.phi*DEG,90,0];
+   if(Th[1]>=135&&!m.db)pose.hand[s]=[Math.sign(Ur[0])||1,0,0]; // flat on the floor, fingers toward the head
+   const I=[J[s+'i'][0],J[s+'i'][1]],Tf=P2(q[s+'f']);let g=reach(I,Tf,LEN.th,LEN.sn,u=>ant(u)); // knees fold toward the back of the thigh
+   let th=wrap(Math.atan2(d2(g.u,Ar),d2(g.u,neg(Ur)))*DEG,'hipFlex');
+   if(th!==lim('hipFlex',th)){th=lim('hipFlex',th);g=refit(I,Tf,neg(Ur),Ar,th,LEN.th,u=>ant(u),'knee')}
+   const au=foldA(g.u),shin=g.fd,as=[au[0]*Math.cos(g.phi)+g.u[0]*Math.sin(g.phi),au[1]*Math.cos(g.phi)+g.u[1]*Math.sin(g.phi)];
+   const ank=[I[0]+g.u[0]*LEN.th+shin[0]*LEN.sn,I[1]+g.u[1]*LEN.th+shin[1]*LEN.sn];let be=-20;
+   if(ank[1]>=131){const want=cl((Math.max(ank[1],FLOOR)-ank[1])/LEN.foot,-1,1);let bd=1e9;
+    for(let b=ROM.ankle[0];b<=ROM.ankle[1];b+=1){const r2=b*RAD,dy=as[1]*Math.cos(r2)-shin[1]*Math.sin(r2),sc=Math.abs(dy-want)+Math.abs(b+5)*.002;if(sc<bd){bd=sc;be=b}}}
+   pose.leg[s]=[th,0,0,g.phi*DEG,be]}
+  return pose}
+ function ik3(S,T,L1,L2,pole){const d=vs(T,S),D=cl(Math.hypot(...d),Math.abs(L1-L2)+.5,L1+L2-.02),dh=vn(d);
+  const al=Math.acos(cl((L1*L1+D*D-L2*L2)/(2*L1*D),-1,1));let pp=vs(pole,vm(dh,vd(pole,dh)));pp=Math.hypot(...pp)<1e-6?[0,0,-1]:vn(pp);
+  const E=va(S,va(vm(dh,L1*Math.cos(al)),vm(pp,L1*Math.sin(al)))),W=va(E,vm(vn(vs(va(S,vm(dh,D)),E)),L2));return[E,W]}
+ function front(m,q,st,t){
+  const Z=st.s||1;LEN=Object.fromEntries(Object.entries(LN).map(([k,v])=>[k,v*Z]));
+  const P3=x=>[x[0]-100,x[1],0],C=n2v(sub2(q.n,q.p)),U=[C[0],C[1],0],L=[-C[1],C[0],0],A=[0,0,-1];
+  const hn=n2v(sub2(q.h,q.n));
+  const J=fk({s:Z,p:P3(q.p),U,A,L,spine:[0,0,0],neck:[0,Math.atan2(d2(hn,[L[0],L[1]]),d2(hn,C))*DEG,lerpP(m.look,t)]});
+  const off=(S,T,X)=>{const d=vn(vs(T,S)),o=vs(X,S);return vs(o,vm(d,vd(o,d)))};
+  for(const[s,g] of SIDES){
+   const S=J[s+'s'],Th=P3(q[s+'h']),[E,W]=ik3(S,Th,LEN.ua,LEN.fa,va(off(S,Th,P3(q[s+'e'])),vm(U,-1.5)));
+   const hd=vn(vs(W,E));J[s+'e']=E;J[s+'h']=W;J[s+'hd']=va(W,vm(hd,LEN.hand));J[s+'th']=va(va(W,vm(hd,1.3)),vm(A,2.2));
+   const I=J[s+'i'],Tf=P3(q[s+'f']),[K,An]=ik3(I,Tf,LEN.th,LEN.sn,va(off(I,Tf,P3(q[s+'k'])),vm(A,6))); // knees always bend forward
+   const to=(m.toe!=null?m.toe:15)*RAD;let td=vn(va(vm(A,Math.cos(to)),vm(L,g*Math.sin(to))));if(An[1]<131)td=vn(va(td,vm(U,-.45)));
+   J[s+'k']=K;J[s+'f']=An;J[s+'t']=va(An,vm(td,LEN.foot));J[s+'fu']=U}
+  return J}
+ const solve=(m,q,st,t)=>st.fr?front(m,q,st,t):fk(side(m,q,st,t));
  function box(x,y,w,h){const d=h>100?40:13,X=[x-100,x-100+w],Y=[y,y+h],Z=[-d,d],C=(i,j,k)=>proj([X[i],Y[j],Z[k]]);
   const faces=[[[-1,0,0],[[0,0,0],[0,1,0],[0,1,1],[0,0,1]]],[[1,0,0],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]],[[0,-1,0],[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]],[[0,0,-1],[[0,0,0],[1,0,0],[1,1,0],[0,1,0]]],[[0,0,1],[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]]];
   return faces.filter(([nv])=>camZ(nv)<0).map(([,q])=>`<path d="M${q.map(v=>F(C(...v))).join('L')}Z"/>`).join('')}
+ const PTS=['h','n','p','lh','rh','lhd','rhd','lf','rf','lt','rt','le','re','lk','rk','ls','rs'];
  const cache={};let uid=0;
  function cfg(k){if(cache[k])return cache[k];const m=MOVES[k],a=fill(m.a),b=fill(m.b),fr=!!m.front;
-  const dir=fr?0:(Math.abs(a.h[0]-a.p[0])>3?Math.sign(a.h[0]-a.p[0]):1);
-  const c={fr,dir,yaw:m.yaw!=null?m.yaw:fr?25:35*dir};yaw=c.yaw;
-  const P=[];for(const q of[a,b]){const J=to3(q,fr,dir);for(const j of['h','n','p','lh','rh','lf','rf','le','re','lk','rk','ls','rs'])P.push(proj(J[j]))}
+  const c={fr,k:fr?1:(m.face||facing(a,b))},R=[],seg=(q,x,y,l)=>R.push(Math.hypot(q[x][0]-q[y][0],q[x][1]-q[y][1])/l);
+  for(const q of[a,b]){seg(q,'n','p',LN.lum+LN.tho);for(const s of['l','r']){seg(q,'p',s+'k',LN.th);seg(q,s+'k',s+'f',LN.sn)}}
+  R.sort((x,y)=>x-y);c.s=m.scale||R[R.length>>1];
+  const J0=solve(m,a,c,0),U=J0.R.u,A=J0.R.a,up=Math.abs(U[1])>.7,sg=up?Math.sign(A[0]):Math.sign(U[0]);
+  c.yaw=m.yaw!=null?m.yaw:fr?25:35*(sg||1);yaw=c.yaw;
+  const P=[];for(const[q,t] of[[a,0],[b,1]]){const J=solve(m,q,c,t);for(const j of PTS)P.push(proj(J[j]))}
   const rects=[...(m.prop||'').matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map(x=>x.slice(1).map(Number));
   c.prop=rects.map(r=>box(...r)).join('');rects.forEach(([x,y,w,h])=>{const d=h>100?40:13;for(const X of[x,x+w])for(const Y of[y,y+h])for(const Z of[-d,d])P.push(proj([X-100,Y,Z]))});
   P.push(proj([a.lf[0]-100,143,0]));
   let x0=Math.min(...P.map(p=>p[0]))-14,x1=Math.max(...P.map(p=>p[0]))+14,y0=Math.min(...P.map(p=>p[1]))-14,y1=Math.max(...P.map(p=>p[1]))+8,w=Math.max(x1-x0,110),h=Math.max(y1-y0,82);
   if(w/h>4/3)h=w*.75;else w=h*4/3;const cx=(x0+x1)/2,cy=(y0+y1)/2;c.vb=`${f(cx-w/2)} ${f(cy-h/2)} ${f(w)} ${f(h)}`;
-  let g='';const L=(p,q)=>{const A=proj(p),B=proj(q);g+=`<line x1="${f(A[0])}" y1="${f(A[1])}" x2="${f(B[0])}" y2="${f(B[1])}"/>`};
-  for(let x=-100;x<=100;x+=20)L([x,143,-50],[x,143,50]);for(let z=-50;z<=50;z+=25)L([-100,143,z],[100,143,z]);c.grid=g;
+  let g='';const Ln=(p,q)=>{const A=proj(p),B=proj(q);g+=`<line x1="${f(A[0])}" y1="${f(A[1])}" x2="${f(B[0])}" y2="${f(B[1])}"/>`};
+  for(let x=-100;x<=100;x+=20)Ln([x,143,-50],[x,143,50]);for(let z=-50;z<=50;z+=25)Ln([-100,143,z],[100,143,z]);c.grid=g;
   return cache[k]=c}
  function svg(k){const c=cfg(k),id='fg'+(uid++);
   return `<svg class="fig" viewBox="${c.vb}" data-move="${k}" role="img" aria-label="${MOVES[k].name} demonstration"><defs><filter id="${id}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g class="fgrid">${c.grid}</g>${c.prop?`<g class="fprop">${c.prop}</g>`:''}<g class="f" style="filter:url(#${id})"></g></svg>`}
- function draw(k,tAt,still){const m=MOVES[k],c=cfg(k);yaw=c.yaw;const a=fill(m.a),b=fill(m.b),pose=t=>to3(mix(a,b,t),c.fr,c.dir);
+ const paint=(J,db)=>body(J,db).map(p=>`<g class="fo">${p.s}</g><g class="ff">${p.s}</g>${p.d}`).join('');
+ function draw(k,tAt,still){const m=MOVES[k],c=cfg(k);yaw=c.yaw;const a=fill(m.a),b=fill(m.b),pose=t=>solve(m,mix(a,b,t),c,t);
   let s='';if(!still){let prev=null;for(let i=0;i<=12;i++){const J=pose(tAt(i*30)),cur=['lh','rh','lf','rf'].map(j=>proj(J[j]));
     if(prev)cur.forEach((p,j)=>{s+=`<line class="ft" x1="${f(prev[j][0])}" y1="${f(prev[j][1])}" x2="${f(p[0])}" y2="${f(p[1])}" stroke-width="${f(1.9-i*.1)}" opacity="${(.8*(1-i/12)*(!c.fr&&j%2?.5:1)).toFixed(2)}"/>`});prev=cur}}
-  return s+body(pose(tAt(0)),m.db).map(p=>`<g class="fo">${p.s}</g><g class="ff">${p.s}</g>${p.d}`).join('')}
- return{svg,draw}
+  return s+paint(pose(tAt(0)),m.db)}
+ // joint angles a move asks for before clamping, for checking keyframes against the joint map
+ function audit(k){const m=MOVES[k],c=cfg(k),out=[];if(c.fr)return out;
+  for(const[q,t] of[[fill(m.a),0],[fill(m.b),1]]){const P=side(m,q,c,t);
+   const chk=(name,key,v)=>{const[lo,hi]=ROM[key];if(v<lo-3||v>hi+3)out.push(`${t?'b':'a'} ${name} ${Math.round(v)}° (limit ${lo} to ${hi})`)};
+   chk('neck','neckFlex',P.neck[0]);for(const s of['l','r']){chk(s+' shoulder','shFlex',P.arm[s][0]);chk(s+' elbow','elbow',P.arm[s][3]);chk(s+' hip','hipFlex',P.leg[s][0]);chk(s+' knee','knee',P.leg[s][3])}}
+  return out}
+ // anatomy viewer: draw any pose from any angle
+ function view(P,yawDeg,db){yaw=yawDeg;return paint(fk(P),db)}
+ return{svg,draw,fk,view,audit,ROM,LEN:LN,scale:k=>cfg(k).s,face:k=>cfg(k).k}
 })();
 const figSvg=k=>FIG.svg(k);
 const lerp=(a,b,t)=>{const o={};for(const k in a)o[k]=[a[k][0]+(b[k][0]-a[k][0])*t,a[k][1]+(b[k][1]-a[k][1])*t];return o};
