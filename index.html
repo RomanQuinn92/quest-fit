@@ -6,13 +6,13 @@
 <meta name="theme-color" content="#08090c">
 <script>try{var k=JSON.parse(localStorage.getItem('steady-coach-v1')).skin;if(k)document.documentElement.dataset.skin=k}catch(e){}</script>
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=2">
 <title>Quest Fit</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Quest Fit">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;600;700&family=Michroma&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday, warm and encouraging
    IDEA a coach's pocket card: today's plan, a whistle-orange band, a week of ticks
@@ -60,8 +60,7 @@ input:focus{outline:2px solid var(--o);outline-offset:1px;border-color:transpare
 .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .demo{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:center}
 svg.fig{width:100%;height:auto;display:block}
-.stick line{stroke:var(--ink);stroke-width:7;stroke-linecap:round}
-.stick circle{fill:var(--ink)}
+svg.fig{background:rgb(var(--bg-rgb,8 9 12));border-radius:12px}.fig .fo{fill:none;stroke:var(--o);stroke-width:1.5;stroke-linejoin:round}.fig .ff{fill:rgb(var(--bg-rgb,8 9 12))}.fig .fd{fill:none;stroke:var(--o);stroke-width:.8;stroke-linecap:round;stroke-linejoin:round}.fig .ft{stroke:var(--cy);stroke-linecap:round}.fig .fgrid line{stroke:var(--cy);stroke-width:.5;opacity:.2}.fig .fprop path{fill:rgb(var(--bg-rgb,8 9 12));stroke:var(--cy);stroke-width:1;stroke-linejoin:round;stroke-opacity:.6}.fig .fdb path,.fig .fdb circle{fill:var(--o)}
 .ground{stroke:var(--line);stroke-width:3}
 .lib{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .mv{background:var(--soft);border-radius:18px;padding:12px 14px 16px}
@@ -190,8 +189,6 @@ h1{text-transform:uppercase;letter-spacing:.04em}
 .chip.on{background:var(--cy);color:var(--cyink);border-color:var(--cy);box-shadow:0 0 12px rgb(var(--cy-rgb)/.45)}
 input{background:rgb(var(--bg-rgb)/.7);border:1px solid var(--line);border-radius:3px}
 input:focus{outline:1px solid var(--cy);box-shadow:0 0 0 3px rgb(var(--cy-rgb)/.15)}
-.stick line{stroke:var(--cy)}
-.stick circle{fill:var(--cy)}
 .timer{color:var(--cy);text-shadow:0 0 22px rgb(var(--cy-rgb)/.55)}
 .phase{border-radius:3px;font-family:'Chakra Petch',sans-serif;text-transform:uppercase;letter-spacing:.08em}
 .bar{background:var(--line)}
@@ -221,7 +218,7 @@ nav.tabs button.on span{background:var(--cy);box-shadow:0 0 10px var(--cy)}
 .verdict h2{color:var(--vc)}
 .prog b{background:linear-gradient(90deg,var(--o),var(--cy))}
 #stats .row b[style*="Chakra"]{color:var(--ink)}
-.welcome{text-align:center}.welcome .coach{margin-left:auto;margin-right:auto}.welcome h1{font-size:clamp(36px,9vw,52px);text-shadow:0 0 22px rgb(var(--o-rgb)/.45)}
+.welcome{text-align:center}.welcome .coach{margin-left:auto;margin-right:auto}.welcome h1{font-family:Michroma,'Chakra Petch',sans-serif;font-size:clamp(28px,8vw,42px);letter-spacing:.04em;font-weight:400;text-transform:uppercase;white-space:nowrap;text-shadow:0 0 22px rgb(var(--o-rgb)/.45)}.welcome h1 i{font-style:normal;color:var(--o)}
 .wlogo{display:block;margin:0 auto 18px;border-radius:22px;box-shadow:0 0 28px rgb(var(--cy-rgb)/.35)}
 select{font:inherit;font-size:16px;color:var(--ink);background:rgb(var(--bg-rgb)/.7);border:1px solid var(--line);border-radius:3px;padding:12px 14px;width:100%}
 select:focus{outline:1px solid var(--cy)}
@@ -613,7 +610,7 @@ async function pwSubmit(){
 function openWelcome(){
  gate=true;conflict=null;const local=!S.sample&&!!S.profile;
  $('#over').hidden=false;
- $('#over').innerHTML=`<div class="wrap welcome" style="padding-top:max(48px,10vh)"><img src="icons/icon-192.png" alt="" width="96" height="96" class="wlogo"><h1>Quest Fit</h1>
+ $('#over').innerHTML=`<div class="wrap welcome" style="padding-top:max(48px,10vh)"><img src="icons/icon-192.png?v=2" alt="" width="96" height="96" class="wlogo"><h1>Quest <i>Fit</i></h1>
  ${pendingFriend()?'<p class="card" style="color:var(--cy);margin-top:14px">A friend invited you. Create an account or log in to add them.</p>':''}<p class="coach" style="margin-top:10px">${local?`Welcome back, ${esc(S.profile.name)}. Create an account to keep your progress safe and use it on any phone.`:'Turn your health into a character sheet. Short workouts, simple meals, real quests. No judgement, ever.'}</p>
  <div style="display:flex;flex-direction:column;gap:10px;margin-top:28px"><button class="btn wide" data-act="acct" data-v="up">Create account</button><button class="btn ghost wide" data-act="acct" data-v="in">Log in</button></div>
  <p class="mut" style="margin-top:18px;text-align:center"><button type="button" class="linkish" data-act="gateskip">${local?'Not now':'Just looking'}</button></p>
@@ -829,16 +826,99 @@ if(sess)setTimeout(async()=>{await verifySess();if(!sess)return;syncDown();check
 
 function say(t){if(!S.voice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.02;speechSynthesis.speak(u)}catch(e){}}
 
-/* stick figure drawing and animation */
-function stick(pt,front,db){
- const L=(a,b,o)=>`<line x1="${pt[a][0]}" y1="${pt[a][1]}" x2="${pt[b][0]}" y2="${pt[b][1]}" opacity="${o}"/>`;
- const o=front?1:.35;
- return `<g class="stick">${L('n','re',o)}${L('re','rh',o)}${L('p','rk',o)}${L('rk','rf',o)}${L('n','p',1)}${L('p','lk',1)}${L('lk','lf',1)}${L('n','le',1)}${L('le','lh',1)}<circle cx="${pt.h[0]}" cy="${pt.h[1]}" r="11"/>${db?['lh','rh'].map(k=>`<rect x="${pt[k][0]-10}" y="${pt[k][1]-4}" width="20" height="8" rx="2" fill="var(--o)"/>`).join(''):''}</g>`;
-}
-const figSvg=k=>`<svg class="fig" viewBox="0 0 200 150" data-move="${k}" role="img" aria-label="${MOVES[k].name} demonstration"><line class="ground" x1="12" y1="143" x2="188" y2="143"/>${MOVES[k].prop||''}<g class="f"></g></svg>`;
+/* 3D line-art figure: each move's 2D poses become a 3D skeleton, drawn as a faceless neon line-art athlete */
+const FIG=(()=>{
+ const RAD=Math.PI/180,f=n=>n.toFixed(1),F=p=>f(p[0])+' '+f(p[1]);
+ const va=(p,q)=>[p[0]+q[0],p[1]+q[1],p[2]+q[2]],vs=(p,q)=>[p[0]-q[0],p[1]-q[1],p[2]-q[2]],vm=(p,k)=>[p[0]*k,p[1]*k,p[2]*k],vd=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2],
+  vx=(p,q)=>[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]],vn=p=>{const l=Math.hypot(p[0],p[1],p[2])||1;return[p[0]/l,p[1]/l,p[2]/l]};
+ let yaw=35;const PITCH=14*RAD;
+ function proj(p){const c=Math.cos(yaw*RAD),sn=Math.sin(yaw*RAD),x=p[0],y=p[1]-100,z=p[2],x1=x*c+z*sn,z1=-x*sn+z*c;return[x1+100,y*Math.cos(PITCH)-z1*Math.sin(PITCH)+100,y*Math.sin(PITCH)+z1*Math.cos(PITCH)]}
+ const camZ=v=>{const sn=Math.sin(yaw*RAD),c=Math.cos(yaw*RAD);return v[1]*Math.sin(PITCH)+(-v[0]*sn+v[2]*c)*Math.cos(PITCH)};
+ const vis=v=>Math.max(0,-camZ(v));
+ function hull(P){P=P.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
+  for(const p of P){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
+  for(let i=P.length-1;i>=0;i--){const p=P[i];while(up.length>1&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}
+  return lo.slice(0,-1).concat(up.slice(0,-1))}
+ const hpath=P=>`<path d="M${hull(P).map(F).join('L')}Z"/>`;
+ const circ=(p,r)=>`<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(r)}"/>`;
+ const n2=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l,dx/l,dy/l,l]};
+ const V2=(p,x,y,w)=>[p[0]+x*w,p[1]+y*w];
+ function limb(a,b,wa,wb,wm,tm){const[nx,ny,ux,uy,L]=n2(a,b),m=[a[0]+ux*L*tm,a[1]+uy*L*tm],k=2*wm-(wa+wb)/2;
+  return `<path d="M${F(V2(a,nx,ny,wa))}Q${F(V2(m,nx,ny,k))} ${F(V2(b,nx,ny,wb))}L${F(V2(b,nx,ny,-wb))}Q${F(V2(m,nx,ny,-k))} ${F(V2(a,nx,ny,-wa))}Z"/>`+circ(a,wa)+circ(b,wb)}
+ const line3=(pts,op)=>op<.04?'':`<path class="fd" d="M${pts.map(p=>F(proj(p))).join('L')}" opacity="${(op*.8).toFixed(2)}"/>`;
+ const fill=q=>{q=Object.assign({},q);q.re=q.re||q.le;q.rh=q.rh||q.lh;q.rk=q.rk||q.lk;q.rf=q.rf||q.lf;return q};
+ const mix=(a,b,t)=>{const o={};for(const k in a)o[k]=[a[k][0]+(b[k][0]-a[k][0])*t,a[k][1]+(b[k][1]-a[k][1])*t];return o};
+ function to3(q,fr,dir){
+  const S=(p,l)=>fr?[p[0]-100,p[1],0]:[p[0]-100,p[1],l],J={dir,fr};
+  J.h=S(q.h,0);J.n=S(q.n,0);J.p=S(q.p,0);
+  for(const[s,g] of [['l',-1],['r',1]]){
+   J[s+'s']=fr?[J.n[0]+g*8.5,J.n[1]+1.5,0]:[J.n[0],J.n[1]+1.5,g*8.5];
+   J[s+'e']=S(q[s+'e'],g*9.5);J[s+'h']=S(q[s+'h'],g*9.5);
+   J[s+'i']=fr?[J.p[0]+g*5.2,J.p[1],0]:[J.p[0],J.p[1],g*5.2];
+   J[s+'k']=S(q[s+'k'],g*5.6);J[s+'f']=S(q[s+'f'],g*5.6)}
+  const sp=vn(vs(J.n,J.p));let r=fr?[1,0,0]:[0,0,1];r=vn(vs(r,vm(sp,vd(r,sp))));let fw=vn(vx(r,sp));if(!fr&&dir<0)fw=vm(fw,-1);
+  J.r=r;J.f=fw;return J}
+ function body(J,db){
+  const parts=[],add=(z,s,d)=>parts.push({z,s,d:d||''}),pz=p=>proj(p)[2];
+  const cap=(a,b,wa,wb,wm,tm)=>limb(proj(a),proj(b),wa,wb,wm,tm);
+  const{r,f:fw}=J,c=t=>va(J.n,vm(vs(J.p,J.n),t));
+  const ring=(t,W,Dp,a0,a1,n)=>{const o=[],C=c(t);for(let i=0;i<=n;i++){const a=(n?a0+(a1-a0)*i/n:a0)*RAD;o.push(va(C,va(vm(r,W*Math.cos(a)),vm(fw,Dp*Math.sin(a)))))}return o};
+  const sect=T=>T.flatMap(([t,W,Dp])=>ring(t,W,Dp,0,360,18)).map(proj);
+  const vf=vis(fw),vb=vis(vm(fw,-1));
+  const det=line3([.06,.2,.34,.48,.58].map(t=>va(c(t),vm(fw,t<.4?5.5:4.7))),vf)
+   +line3([va(c(.03),vm(fw,4.4)),va(va(c(0),vm(r,7.6)),vm(fw,2.4))],vf)+line3([va(c(.03),vm(fw,4.4)),va(va(c(0),vm(r,-7.6)),vm(fw,2.4))],vf)
+   +line3(ring(.36,8.7,5.6,22,158,12),vf)+line3(ring(.5,7.4,4.9,62,118,4),vf*.8)+line3(ring(.58,6.9,4.6,64,116,4),vf*.8)
+   +line3([ring(.55,6.8,4.5,32,32,0)[0],ring(.86,7,4.8,64,64,0)[0]],vf*.8)+line3([ring(.55,6.8,4.5,148,148,0)[0],ring(.86,7,4.8,116,116,0)[0]],vf*.8)
+   +line3([.06,.3,.6,.9].map(t=>va(c(t),vm(fw,-4.6))),vb)+line3(ring(.14,8.6,5.2,-25,-75,6),vb*.8)+line3(ring(.14,8.6,5.2,-105,-155,6),vb*.8);
+  add((pz(J.n)+pz(J.p))/2,hpath(sect([[0,9.6,4.6],[.16,9.7,5.4],[.32,8.9,5.6],[.48,7.5,4.9],[.62,6.6,4.4]]))+hpath(sect([[.6,6.6,4.4],[.78,7.1,4.8],[.93,7,4.8],[1.07,5.6,4.3]])),det);
+  const u=vn(vs(J.h,J.n)),hf=vn(vs(fw,vm(u,vd(fw,u)))),rh=vn(vx(u,hf)),H=J.h;
+  add(pz(va(J.n,vm(u,3))),cap(J.n,va(J.n,vm(u,6.5)),3,2.6,2.9,.5));
+  const hp=proj(H),ring8=Array.from({length:20},(_,i)=>[hp[0]+8*Math.cos(i*Math.PI/10),hp[1]+8*Math.sin(i*Math.PI/10)]);
+  const P3=(a,b,c2)=>va(va(va(H,vm(u,a)),vm(hf,b)),vm(rh,c2));
+  const jaw=[P3(-10.6,4.2,1.9),P3(-10.6,4.2,-1.9),P3(-6.8,-.8,5.9),P3(-6.8,-.8,-5.9),P3(-1.2,3.4,7.1),P3(-1.2,3.4,-7.1)].map(proj);
+  let hd='';for(const g of[1,-1])hd+=line3([P3(-2.6,6.2,g*3.4),P3(-5,4.6,g*5.6)],vis(vn(va(hf,vm(rh,g*.75)))))+line3([P3(-6.8,-.8,g*5.9),P3(-10.6,4.2,g*1.9)],vis(vn(va(vm(rh,g),vm(u,-.4))))*.7);
+  hd+=line3(Array.from({length:7},(_,i)=>{const a=(-55+i*110/6)*RAD;return P3(1.4,7.4*Math.cos(a),7.4*Math.sin(a))}),vis(hf)*.9);
+  add(pz(H),hpath(ring8.concat(jaw)),hd);
+  for(const g of[1,-1]){const e=P3(-1.6,-.6,g*7.9);add(pz(e)-.01*g,circ(proj(e),1.9))}
+  for(const[s,g] of [['l',-1],['r',1]]){
+   const Sh=J[s+'s'],E=J[s+'e'],Hd=J[s+'h'],Hi=J[s+'i'],K=J[s+'k'],Ft=J[s+'f'],fa=vn(vs(Hd,E));
+   const fd=J.fr?vn([g*.35,.12,-1]):vn([J.dir||1,.12,0]);
+   add(pz(Sh),circ(proj(Sh),4.3));
+   add((pz(Sh)+pz(E))/2,cap(Sh,E,3.4,2.4,3.9,.32));
+   add((pz(E)+pz(Hd))/2,cap(E,Hd,2.4,1.6,2.9,.25)+cap(Hd,va(Hd,vm(fa,4.5)),1.8,1.3,2.1,.45)+cap(Hd,va(va(Hd,vm(fa,1.3)),vm(fw,2.4)),1,.8,1,.5));
+   add((pz(Hi)+pz(K))/2,cap(Hi,K,5,3.1,5.4,.28));
+   add((pz(K)+pz(Ft))/2,cap(K,Ft,3.1,1.7,3.7,.25)+cap(va(Ft,[0,-1,0]),va(Ft,vm(fd,7)),2,1.2,2,.4));
+   if(db)for(const w of[-1,1]){const pl=va(Hd,vm(r,w*5));add(pz(pl)-.02,`<g class="fdb">${cap(va(Hd,vm(r,-5)),va(Hd,vm(r,5)),1,1,1,.5)}${circ(proj(pl),3.6)}</g>`)}}
+  return parts.sort((a,b)=>b.z-a.z)}
+ function box(x,y,w,h){const d=h>100?40:13,X=[x-100,x-100+w],Y=[y,y+h],Z=[-d,d],C=(i,j,k)=>proj([X[i],Y[j],Z[k]]);
+  const faces=[[[-1,0,0],[[0,0,0],[0,1,0],[0,1,1],[0,0,1]]],[[1,0,0],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]],[[0,-1,0],[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]],[[0,0,-1],[[0,0,0],[1,0,0],[1,1,0],[0,1,0]]],[[0,0,1],[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]]];
+  return faces.filter(([nv])=>camZ(nv)<0).map(([,q])=>`<path d="M${q.map(v=>F(C(...v))).join('L')}Z"/>`).join('')}
+ const cache={};let uid=0;
+ function cfg(k){if(cache[k])return cache[k];const m=MOVES[k],a=fill(m.a),b=fill(m.b),fr=!!m.front;
+  const dir=fr?0:(Math.abs(a.h[0]-a.p[0])>3?Math.sign(a.h[0]-a.p[0]):1);
+  const c={fr,dir,yaw:m.yaw!=null?m.yaw:fr?25:35*dir};yaw=c.yaw;
+  const P=[];for(const q of[a,b]){const J=to3(q,fr,dir);for(const j of['h','n','p','lh','rh','lf','rf','le','re','lk','rk','ls','rs'])P.push(proj(J[j]))}
+  const rects=[...(m.prop||'').matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map(x=>x.slice(1).map(Number));
+  c.prop=rects.map(r=>box(...r)).join('');rects.forEach(([x,y,w,h])=>{const d=h>100?40:13;for(const X of[x,x+w])for(const Y of[y,y+h])for(const Z of[-d,d])P.push(proj([X-100,Y,Z]))});
+  P.push(proj([a.lf[0]-100,143,0]));
+  let x0=Math.min(...P.map(p=>p[0]))-14,x1=Math.max(...P.map(p=>p[0]))+14,y0=Math.min(...P.map(p=>p[1]))-14,y1=Math.max(...P.map(p=>p[1]))+8,w=Math.max(x1-x0,110),h=Math.max(y1-y0,82);
+  if(w/h>4/3)h=w*.75;else w=h*4/3;const cx=(x0+x1)/2,cy=(y0+y1)/2;c.vb=`${f(cx-w/2)} ${f(cy-h/2)} ${f(w)} ${f(h)}`;
+  let g='';const L=(p,q)=>{const A=proj(p),B=proj(q);g+=`<line x1="${f(A[0])}" y1="${f(A[1])}" x2="${f(B[0])}" y2="${f(B[1])}"/>`};
+  for(let x=-100;x<=100;x+=20)L([x,143,-50],[x,143,50]);for(let z=-50;z<=50;z+=25)L([-100,143,z],[100,143,z]);c.grid=g;
+  return cache[k]=c}
+ function svg(k){const c=cfg(k),id='fg'+(uid++);
+  return `<svg class="fig" viewBox="${c.vb}" data-move="${k}" role="img" aria-label="${MOVES[k].name} demonstration"><defs><filter id="${id}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g class="fgrid">${c.grid}</g>${c.prop?`<g class="fprop">${c.prop}</g>`:''}<g class="f" style="filter:url(#${id})"></g></svg>`}
+ function draw(k,tAt,still){const m=MOVES[k],c=cfg(k);yaw=c.yaw;const a=fill(m.a),b=fill(m.b),pose=t=>to3(mix(a,b,t),c.fr,c.dir);
+  let s='';if(!still){let prev=null;for(let i=0;i<=12;i++){const J=pose(tAt(i*30)),cur=['lh','rh','lf','rf'].map(j=>proj(J[j]));
+    if(prev)cur.forEach((p,j)=>{s+=`<line class="ft" x1="${f(prev[j][0])}" y1="${f(prev[j][1])}" x2="${f(p[0])}" y2="${f(p[1])}" stroke-width="${f(1.9-i*.1)}" opacity="${(.8*(1-i/12)*(!c.fr&&j%2?.5:1)).toFixed(2)}"/>`});prev=cur}}
+  return s+body(pose(tAt(0)),m.db).map(p=>`<g class="fo">${p.s}</g><g class="ff">${p.s}</g>${p.d}`).join('')}
+ return{svg,draw}
+})();
+const figSvg=k=>FIG.svg(k);
 const lerp=(a,b,t)=>{const o={};for(const k in a)o[k]=[a[k][0]+(b[k][0]-a[k][0])*t,a[k][1]+(b[k][1]-a[k][1])*t];return o};
 function frame(ms){
- document.querySelectorAll('svg[data-move]').forEach(s=>{const m=MOVES[s.dataset.move];if(!m||s.closest('details:not([open])'))return;const paused=s.closest('.paused');const t=reduce||paused?0:(1-Math.cos(ms/1000*Math.PI*2/m.sec))/2;s.querySelector('.f').innerHTML=stick(lerp(m.a,m.b,t),m.front,m.db)});
+ document.querySelectorAll('svg[data-move]').forEach(s=>{const k=s.dataset.move,m=MOVES[k];if(!m||s.closest('details:not([open])'))return;const still=reduce||!!s.closest('.paused');
+  s.querySelector('.f').innerHTML=FIG.draw(k,d=>still?0:(1-Math.cos((ms-d)/1000*Math.PI*2/m.sec))/2,still)});
  requestAnimationFrame(frame);
 }
 

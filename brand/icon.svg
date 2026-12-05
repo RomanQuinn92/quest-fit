@@ -1,35 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100">
+  <!-- Quest Fit app icon: Title card C (Acid Volt skin). QF letters are drawn as paths in a Michroma-like style. -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1b1236"/>
-      <stop offset="0.6" stop-color="#0c0b14"/>
-      <stop offset="1" stop-color="#08090c"/>
-    </linearGradient>
-    <radialGradient id="halo" cx="0.5" cy="0.48" r="0.5">
-      <stop offset="0" stop-color="#c6ff3d" stop-opacity="0.16"/>
-      <stop offset="1" stop-color="#c6ff3d" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M32 0H0V32" fill="none" stroke="#a57bff" stroke-opacity="0.09" stroke-width="2"/>
-    </pattern>
-    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity="1"/>
-      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
-    <mask id="gm"><rect width="512" height="512" fill="url(#fade)"/></mask>
     <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feGaussianBlur stdDeviation="1.6" result="b"/>
       <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
+    <pattern id="grid" width="6.25" height="6.25" patternUnits="userSpaceOnUse">
+      <path d="M6.25 0H0V6.25" fill="none" stroke="#a57bff" stroke-opacity="0.07" stroke-width="0.4"/>
+    </pattern>
   </defs>
-  <rect width="512" height="512" fill="url(#bg)"/>
-  <rect width="512" height="512" fill="url(#grid)" mask="url(#gm)"/>
-  <rect width="512" height="512" fill="url(#halo)"/>
-  <polygon points="256,66 420,161 420,351 256,446 92,351 92,161" fill="none" stroke="#a57bff" stroke-width="18" stroke-linejoin="miter" filter="url(#glow)"/>
-  <g filter="url(#glow)" stroke="#c6ff3d" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" fill="none">
-    <path d="M196 176 L256 236 L316 176"/>
-    <path d="M256 222 L256 312"/>
-    <path d="M256 312 L208 386 M256 312 L304 386"/>
+  <rect width="100" height="100" fill="#08090c"/>
+  <rect width="100" height="100" fill="url(#grid)"/>
+  <g filter="url(#glow)">
+    <polygon points="66,8 38,52 54,52 34,92 72,40 56,40 76,8" fill="#c6ff3d" opacity="0.92"/>
+    <g fill="none" stroke-width="4.6" stroke-linejoin="miter">
+      <g stroke="#08090c" stroke-width="7.4" stroke-linecap="square">
+        <rect x="20" y="37.3" width="30" height="22.7" rx="7"/>
+        <path d="M41 54L51 61M57 60V37M54.7 39.3H80M54.7 49H76"/>
+      </g>
+      <g stroke="#eef2e6">
+        <rect x="20" y="37.3" width="30" height="22.7" rx="7"/>
+        <path d="M41 54L51 61M57 60V37M54.7 39.3H80M54.7 49H76"/>
+      </g>
+    </g>
+    <polygon points="22,68 80,68 76,73 22,73" fill="#a57bff"/>
   </g>
-  <circle cx="256" cy="158" r="32" fill="#c6ff3d" filter="url(#glow)"/>
 </svg>
