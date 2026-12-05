@@ -90,6 +90,11 @@ svg.fig{background:rgb(var(--bg-rgb,8 9 12));border-radius:12px}.fig .fo{fill:no
 .sw.on::after{left:25px}
 .banner{background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 14px;margin-top:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:15px}
 .banner .btn{min-height:40px;padding:8px 14px}
+/* meal nudges */
+.nudge{position:fixed;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom,0px));max-width:536px;margin:0 auto;z-index:6;background:var(--soft);color:var(--ink);border:1px solid var(--o);border-radius:6px;padding:12px 14px;box-shadow:0 0 22px rgb(var(--o-rgb,255 90 31)/.3),0 8px 24px rgb(0 0 0/.4)}
+.nudge b{display:block;font-family:'Chakra Petch',sans-serif;font-size:17px}.nudge p{margin:2px 0 0;font-size:14px;color:var(--mut)}
+.nudge .row{margin-top:10px;gap:8px;flex-wrap:wrap}.nudge .btn{min-height:40px;padding:8px 12px;font-size:13px}
+.nudge .nx{position:absolute;top:6px;right:6px;min-width:36px;min-height:36px;background:none;border:0;color:var(--mut);font-size:20px;cursor:pointer}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
 nav.tabs button{flex:1;max-width:190px;border:0;background:none;padding:12px 4px 10px;font-weight:700;font-size:14px;color:var(--mut)}
 nav.tabs button.on{color:var(--o)}
@@ -279,6 +284,7 @@ select:focus{outline:1px solid var(--cy)}
 
 <div id="view"></div>
 <nav class="tabs" id="tabs"></nav>
+<div class="nudge" id="nudge" role="status" aria-live="polite" hidden></div>
 <div class="over" id="over" hidden></div>
 
 <script>
@@ -684,7 +690,7 @@ document.addEventListener('click',e=>{
  if(a==='kpick'&&conflict){if(v==='cloud')adopt(conflict);else{sess.syncedAt=0;S.updatedAt=Date.now();writeLocal();push()}conflict=null;acctDone(v==='cloud'?'Switched to your account’s progress.':'Saved this phone’s progress to your account.')}
 });
 document.addEventListener('submit',e=>{if(e.target.id==='acctForm'){e.preventDefault();acctSubmit()}if(e.target.id==='pwForm'){e.preventDefault();pwSubmit()}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncDown()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){syncDown();showNudge()}});
 addEventListener('online',()=>{syncErr=false;dirty()?push():syncDown()});
 // ---- Recovery question + friends (stats only) ----
 const RQS=['What was the name of your first pet?','What city were you born in?','What was the make of your first car?','What street did you grow up on?','What was your childhood nickname?','What is the name of your favorite teacher?','What is your favorite movie?','What was the name of your elementary school?','What is your mother’s middle name?','What was your first job?','What is your favorite sports team?','In what city did your parents meet?'];
@@ -1064,7 +1070,7 @@ function vToday(){
  ${baselineCard()}
  ${showW()&&(blSessions().length?(blDone()&&lastTest()&&ago(lastTest().date)>=28):testDue())?`<div class="card" style="border:2px solid var(--o)"><h3>${lastTest()?'Monthly strength test':'Week 1: find your starting point'}</h3><p class="mut" style="margin:4px 0 12px">${testMoves().length} moves, one minute each. Count your reps, but don\u2019t burn out. ${lastTest()?'Let\u2019s see how far you\u2019ve come.':'Whatever you get today is the number we grow from.'}</p><button class="btn wide" data-act="test">Start the test · about ${Math.round(testMoves().length*1.75)} min</button></div>`:''}
  ${showW()?`<div class="card"><div class="demo">${figSvg(pl.moves[0])}<div><p class="mut">Up next · ${mins(pl)} minutes</p><h2 style="margin:2px 0 4px">${pl.name}</h2><p class="mut">${pl.sub}</p><p class="mut">${mins(pl)} min · ${pl.moves.length} moves · ${pl.rounds} rounds</p></div></div><p class="mut" style="margin-top:10px">Bring the family: kids can do the easier versions right next to you.</p><button class="btn wide" style="margin-top:12px" data-act="start" data-v="${pk}">Start workout</button></div>`:''}
- ${showM()?(()=>{const due=mealDue();const sl=slotsToday();return `${due?`<div class="card" style="background:var(--o);color:var(--oink)"><h3>It’s ${due.toLowerCase()} time</h3><p style="margin-top:4px">Ready to log your meal? Quick and easy.</p><div class="row" style="margin-top:12px"><button class="btn" style="background:var(--bg);color:var(--ink);box-shadow:none" data-act="logkind" data-v="${due}">Log ${due.toLowerCase()}</button><button class="btn ghost" style="color:var(--oink);border-color:var(--oink)" data-act="skipmeal" data-v="${due}">I skipped it</button></div></div>`:''}<div class="card"><div class="row sp"><h3>Meals today</h3><button class="btn ghost" data-act="logkind" data-v="Snack">Add a snack</button></div>${sl.map(x=>`<div class="meal"><span><b>${x.k}</b> <span class="mut">${fmtClock(S.mealTimes[x.k])}</span><br><span class="mut" style="font-size:14px">${x.m?esc(x.m.text):x.skip?'Skipped':x.passed?'Not logged yet':'Coming up'}</span></span>${x.m?`<span class="stars">${stars(x.m.stars)}</span>`:x.skip?'<span class="mut">–</span>':`<button class="chip" data-act="logkind" data-v="${x.k}">Log</button>`}</div>`).join('')}${tm.filter(m=>m.kind==='Snack').map(m=>`<div class="meal"><span><b>Snack</b><br><span class="mut" style="font-size:14px">${esc(m.text)}</span></span><span class="stars">${stars(m.stars)}</span></div>`).join('')}</div>`})():''}
+ ${showM()?(()=>{const due=mealDue();const sl=slotsToday();return `${due?`<div class="card" style="background:var(--o);color:var(--oink)"><h3>It’s ${due.toLowerCase()} time</h3><p style="margin-top:4px">Ready to log your meal? Quick and easy.</p><div class="row" style="margin-top:12px"><button class="btn" style="background:var(--bg);color:var(--ink);box-shadow:none" data-act="logkind" data-v="${due}">Log ${due.toLowerCase()}</button><button class="btn ghost" style="color:var(--oink);border-color:var(--oink)" data-act="skipmeal" data-v="${due}">I skipped it</button><button class="btn ghost" style="color:var(--oink);border-color:var(--oink)" data-act="fastmeal" data-v="${due}">I’m fasting</button></div></div>`:''}<div class="card"><div class="row sp"><h3>Meals today</h3><button class="btn ghost" data-act="logkind" data-v="Snack">Add a snack</button></div>${sl.map(x=>`<div class="meal"><span><b>${x.k}</b> <span class="mut">${fmtClock(S.mealTimes[x.k])}</span><br><span class="mut" style="font-size:14px">${x.m?esc(x.m.text):x.skip?skipWord(x.skip):x.passed?'Not logged yet':'Coming up'}</span></span>${x.m?`<span class="stars">${stars(x.m.stars)}</span>`:x.skip?'<span class="mut">–</span>':`<button class="chip" data-act="logkind" data-v="${x.k}">Log</button>`}</div>`).join('')}${tm.filter(m=>m.kind==='Snack').map(m=>`<div class="meal"><span><b>Snack</b><br><span class="mut" style="font-size:14px">${esc(m.text)}</span></span><span class="stars">${stars(m.stars)}</span></div>`).join('')}</div>`})():''}
  <div class="card"><p class="mut">Coach’s tip</p><h3 style="margin-top:4px">${tip}</h3></div>
  </div>`;
 }
@@ -1152,7 +1158,22 @@ const fmtClock=t=>{if(!t)return '';const[h,m]=t.split(':').map(Number);return ((
 const minsOf=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
 const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 const mealSlots=()=>S.profile.mpd==2?['Lunch','Dinner']:['Breakfast','Lunch','Dinner'];
-function slotsToday(){const tm=S.meals.filter(m=>m.date===today()),sk=(S.skips||[]).filter(x=>x.date===today());return mealSlots().map(k=>({k,m:tm.find(m=>m.kind===k),skip:sk.some(x=>x.kind===k),passed:nowMin()>=minsOf(S.mealTimes[k])}))}
+function slotsToday(){const tm=S.meals.filter(m=>m.date===today()),sk=(S.skips||[]).filter(x=>x.date===today());return mealSlots().map(k=>({k,m:tm.find(m=>m.kind===k),skip:sk.find(x=>x.kind===k),passed:nowMin()>=minsOf(S.mealTimes[k])}))}
+const skipWord=x=>x&&x.fast?'Fasting':'Skipped';
+function skipMeal(kind,fast,date){S.skips=S.skips||[];const d=date||today();if(!S.skips.some(x=>x.date===d&&x.kind===kind))S.skips.push({date:d,kind,...(fast?{fast:1}:{})});else S.skips.forEach(x=>{if(x.date===d&&x.kind===kind){if(fast)x.fast=1;else delete x.fast}})}
+let nudgeSeen=null;try{nudgeSeen=JSON.parse(localStorage.getItem('qf-nudge'))}catch(e){}
+const nudgeOff=id=>{if(!nudgeSeen||nudgeSeen.d!==today())nudgeSeen={d:today(),x:[]};nudgeSeen.x.push(id);try{localStorage.setItem('qf-nudge',JSON.stringify(nudgeSeen))}catch(e){}};
+const nudgeHid=id=>nudgeSeen&&nudgeSeen.d===today()&&nudgeSeen.x.includes(id);
+function nudgeNow(){
+ if(!S.profile||S.sample||!showM()||!$('#over').hidden)return null;
+ const y=daysAgo(1);
+ if(S.profile.start&&y>=S.profile.start&&!S.meals.some(m=>m.date===y)&&!(S.skips||[]).some(x=>x.date===y)&&!nudgeHid('y'))
+  return {id:'y',t:'No meals logged yesterday',p:'Were you fasting? Don’t forget to log it if so!',b:[['nfasty','','I was fasting'],['nx','y','No, I forgot']]};
+ const n=nowMin(),x=slotsToday().find(x=>!x.m&&!x.skip&&Math.abs(n-minsOf(S.mealTimes[x.k]))<=30&&!nudgeHid(x.k));
+ if(x)return {id:x.k,t:`Ready to log ${x.k.toLowerCase()}?`,p:`It’s ${x.k.toLowerCase()} time (${fmtClock(S.mealTimes[x.k])}).`,b:[['nlog',x.k,'Log it'],['nskip',x.k,'Skipped'],['nfast',x.k,'Fasting']]};
+ return null}
+function showNudge(){const el=$('#nudge');if(!el)return;const g=nudgeNow();if(!g){el.hidden=true;el.innerHTML='';return}
+ el.innerHTML=`<button class="nx" data-act="nx" data-v="${g.id}" aria-label="Dismiss">×</button><b>${g.t}</b><p>${g.p}</p><div class="row">${g.b.map(([a,v,l],i)=>`<button class="btn ${i?'ghost':''}" data-act="${a}" data-v="${v}">${l}</button>`).join('')}</div>`;el.hidden=false}
 function mealDue(){const n=nowMin();const x=slotsToday().find(x=>!x.m&&!x.skip&&n>=minsOf(S.mealTimes[x.k])&&n<minsOf(S.mealTimes[x.k])+120);return x?x.k:null}
 function guessKind(){const n=nowMin();let best='Snack',bd=75;mealSlots().forEach(k=>{const d=Math.abs(n-minsOf(S.mealTimes[k]));if(d<bd&&!slotsToday().find(x=>x.k===k).m){bd=d;best=k}});return best}
 let mealKind=null;
@@ -1203,13 +1224,13 @@ function vMeals(){
  :`${(()=>{const u=usualIn(pSec);return u.length?`<p class="fsub">Your usual</p><div class="chips">${u.map(n=>foodChip(n,pSec)).join('')}</div>`:''})()}${FSUB[pSec].map(([g,L])=>`${FSUB[pSec].length>1?`<p class="fsub">${g}</p>`:''}<div class="chips"${FSUB[pSec].length>1?'':' style="margin-top:10px"'}>${L.map(n=>foodChip(n,pSec)).join('')}</div>`).join('')}${plate[pSec].filter(n=>!FMAP[n]).map(n=>foodChip(n,pSec)).join('')}`}
  <p class="q">How full do you feel?</p><div class="two">${fulls.map(f=>`<button type="button" class="chip ${mealFull===f?'on':''}" data-act="mfull" data-v="${f}">${f}</button>`).join('')}</div>
  <p class="q">How did it taste? <span class="mut" style="font-weight:400">(optional)</span></p>${faceRow('mmood',mealMood)}
- <button class="btn wide" style="margin-top:16px" data-act="rateplate">Rate my meal</button>${(mealKind||guessKind())!=='Snack'?`<button class="btn ghost wide" style="margin-top:8px" data-act="skipmeal" data-v="${mealKind||guessKind()}">I skipped ${(mealKind||guessKind()).toLowerCase()}</button>`:''}<p class="mut" id="mealErr" style="margin-top:8px"></p></div>
+ <button class="btn wide" style="margin-top:16px" data-act="rateplate">Rate my meal</button>${(mealKind||guessKind())!=='Snack'?`<div class="row" style="margin-top:8px;flex-wrap:nowrap;gap:8px"><button class="btn ghost" style="flex:1" data-act="skipmeal" data-v="${mealKind||guessKind()}">I skipped ${(mealKind||guessKind()).toLowerCase()}</button><button class="btn ghost" style="flex:1" data-act="fastmeal" data-v="${mealKind||guessKind()}">I’m fasting</button></div>`:''}<p class="mut" id="mealErr" style="margin-top:8px"></p></div>
  ${lastMeal?`<div class="card" style="background:var(--o);color:var(--oink)"><p>${esc(lastMeal.text)}</p><div class="row sp" style="margin-top:6px"><span>Coach: <span class="stars onO" style="font-size:24px">${stars(lastMeal.stars)}</span> <b>${lastMeal.stars}</b></span></div><p style="margin-top:8px">${esc(lastMeal.note||'')}</p></div>`:''}
  <div class="card wcard"><h3 style="margin:0">Need an idea?</h3><p class="mut" style="font-size:14px;margin-top:2px">Healthy meals from foods you like. Tap Swap on anything to pick something else.</p><div class="row" style="margin-top:10px"><button class="btn" data-act="ideas" data-v="one">Suggest a meal</button><button class="btn ghost" data-act="ideas" data-v="day">Plan my day</button><button class="btn ghost" data-act="ideas" data-v="week">Plan my week</button></div>${!ideas&&S.plan&&ago(S.plan.date)<7?`<button class="chip" style="margin-top:10px" data-act="showplan">Show this week\u2019s plan</button>`:''}
  ${ideas?(ideas.mode==='week'?`<div style="margin-top:12px">${DAYS.map(d=>`<details${d===DAYS[(new Date().getDay()+6)%7]?' open':''} style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer"><b>${d}</b></summary>${ideas.meals.map((m,i)=>m.day===d?ideaCard(m,i,1):'').join('')}</details>`).join('')}<details style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer"><b>Shopping list</b></summary><div class="chips" style="margin-top:8px">${shopList(ideas.meals).map(([n,c])=>`<span class="chip" style="min-height:36px">${icon(n)}${esc(n)}${c>1?' \u00d7'+c:''}</span>`).join('')}</div></details></div>`:ideas.meals.map((m,i)=>ideaCard(m,i)).join('')):''}</div>
  ${FT.length?`<details class="card wcard fold"><summary><h3 style="margin:0">Your favorites</h3><span class="mut" style="font-size:14px">${esc(FT[0].k)}${FT.length>1?' and more':''}</span></summary><p class="mut" style="margin-top:6px;font-size:14px">What you eat most, and how it’s tasting. ${trackNote(FT,k=>k)}</p><div style="margin-top:6px">${trackRows(FT,k=>k)}</div></details>`:''}
  <details class="card wcard fold"${rmKey&&rmKey.startsWith('rmmeal')?' open':''}><summary><h3 style="margin:0">Recent meals</h3><span class="mut" style="font-size:14px">Remove a mistake</span></summary>${recent.length?recent.map(([m,i])=>`<div class="logrow"><span>${esc(m.text)} <span class="stars" style="font-size:15px">${stars(m.stars)}</span></span>${rmBtn('rmmeal',i)}<span class="mut" style="font-size:14px">${esc(m.kind||'')}${m.kind?' · ':''}${when(m.date)} · ${esc(m.full)} ${moodIc(m.mood)}</span></div>`).join(''):'<p class="mut" style="margin-top:6px">Your meals will show up here.</p>'}</details>
- <details class="card wcard fold"><summary><h3 style="margin:0">My meal times</h3><span class="mut" style="font-size:14px">For reminders</span></summary><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px">${['Breakfast','Lunch','Dinner'].map(k=>`<label class="mut" style="font-size:13px">${k}<input type="time" data-mt="${k}" value="${S.mealTimes[k]}"></label>`).join('')}</div><p class="mut" style="margin-top:8px;font-size:13px">At each meal time, the Today screen asks if you\u2019re ready to log. Phone notifications come once the app is hosted on GitHub.</p></details>
+ <details class="card wcard fold"><summary><h3 style="margin:0">My meal times</h3><span class="mut" style="font-size:14px">For log reminders when you open the app</span></summary><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px">${['Breakfast','Lunch','Dinner'].map(k=>`<label class="mut" style="font-size:13px">${k}<input type="time" data-mt="${k}" value="${S.mealTimes[k]}"></label>`).join('')}</div><p class="mut" style="margin-top:8px;font-size:13px">At each meal time, the Today screen asks if you\u2019re ready to log. Phone notifications come once the app is hosted on GitHub.</p></details>
  <p class="mut" style="margin-top:12px">Plate sections follow USDA MyPlate. Stars are a rough guide, not a judgement.</p></div>`;
 }
 let cKind='walk',rDist='mile',confirmClear=false;
@@ -1270,7 +1291,7 @@ function render(){applySkin();
  $('#view').innerHTML={today:vToday,workouts:vWorkouts,meals:vMeals,progress:vProgress,settings:vSettings}[tab]();
  const T=[['today','Today'],showW()&&['workouts','Workouts'],showM()&&['meals','Meals'],['progress','Progress'],['settings','Settings']].filter(Boolean);
  $('#tabs').innerHTML=T.map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="tab" data-v="${k}"><span></span>${l}</button>`).join('');
- checkQuests();initWheels();
+ checkQuests();initWheels();showNudge();
  if(tab==='progress'){drawChart();if(!chartRO){chartRO=new ResizeObserver(()=>drawChart())}chartRO.disconnect();const c=$('#wchart');if(c)chartRO.observe(c)}
 }
 
@@ -1476,7 +1497,11 @@ document.addEventListener('click',e=>{
  if(a==='useidea'){const m=ideas.meals[+b.dataset.i];plate={produce:[],protein:[],grain:[],dairy:[],extra:[],drink:[]};m.items.forEach(x=>plate[x.sec].push(x.n));mealKind=m.kind;pSec='produce';render();const t=$('[data-act=rateplate]');if(t)t.scrollIntoView({block:'center'})}
  if(a==='mkind'){mealKind=v;render()}
  if(a==='logkind'){mealKind=v;tab='meals';lastMeal=null;render();scrollTo(0,0)}
- if(a==='skipmeal'){S.skips=S.skips||[];S.skips.push({date:today(),kind:v});save();mealKind=null;tab='today';render();say('No problem. Skipped '+v.toLowerCase()+'. Try to get something good in at your next meal.')}
+ if(a==='nx'){nudgeOff(v);showNudge()}
+ if(a==='nlog'){nudgeOff(v);mealKind=v;tab='meals';lastMeal=null;render();scrollTo(0,0)}
+ if(a==='nskip'||a==='nfast'){nudgeOff(v);skipMeal(v,a==='nfast');save();render();say(a==='nfast'?'Got it. Logged '+v.toLowerCase()+' as fasting.':'No problem. Skipped '+v.toLowerCase()+'.')}
+ if(a==='nfasty'){nudgeOff('y');mealSlots().forEach(k=>skipMeal(k,1,daysAgo(1)));save();render();say('Got it. Yesterday is logged as a fasting day.')}
+ if(a==='skipmeal'||a==='fastmeal'){skipMeal(v,a==='fastmeal');save();mealKind=null;tab='today';render();say(a==='fastmeal'?'Got it. Logged '+v.toLowerCase()+' as fasting. Drink plenty of water.':'No problem. Skipped '+v.toLowerCase()+'. Try to get something good in at your next meal.')}
  if(a==='psec'){pSec=v;pQ='';render()}
  if(a==='padd'){const k=b.dataset.s||pSec,arr=plate[k];plate[k]=arr.includes(v)?arr.filter(x=>x!==v):arr.concat(v);const sc=scrollY;render();scrollTo(0,sc)}
  if(a==='pcustom'){const n=pQ.trim();if(n){plate[pSec].push(n);pQ=''}render()}
