@@ -700,8 +700,10 @@ async function rpc(fn,args,auth=true){const h={apikey:SB_KEY,'Content-Type':'app
  const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args||{})});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){j=t}
  if(!r.ok)throw {...(j&&typeof j==='object'?j:{}),status:r.status};return j}
 const rqFields=()=>`<p class="q" style="margin-bottom:0">Recovery questions</p><p class="mut" style="margin-top:4px;font-size:14px">Pick 3 and answer each. If you forget your password, we’ll ask you one of them. Capital letters and extra spaces don’t matter.</p>
- ${[0,1,2].map(i=>`<label class="q" for="rqQ${i}" style="display:block;font-size:14px">Question ${i+1}</label><select id="rqQ${i}">${RQS.map((q,j)=>`<option ${j===i?'selected':''}>${esc(q)}</option>`).join('')}</select>
+ ${[0,1,2].map(i=>`<label class="q" for="rqQ${i}" style="display:block;font-size:14px">Question ${i+1}</label><select id="rqQ${i}" class="rqQ">${RQS.map((q,j)=>`<option ${j===i?'selected':j<3?'disabled':''}>${esc(q)}</option>`).join('')}</select>
  <input id="rqA${i}" aria-label="Answer to question ${i+1}" placeholder="Your answer" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" style="margin-top:8px" required>`).join('')}`;
+function rqSync(){const ss=[...document.querySelectorAll('select.rqQ')];ss.forEach(s=>{const taken=ss.filter(o=>o!==s).map(o=>o.value);[...s.options].forEach(op=>op.disabled=taken.includes(op.value))})}
+document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('select.rqQ'))rqSync()});
 function rqRead(){const qs=[0,1,2].map(i=>$('#rqQ'+i).value),as=[0,1,2].map(i=>$('#rqA'+i).value);
  if(new Set(qs).size<3)return {err:'Pick 3 different questions.'};
  if(as.some(a=>a.trim().length<2))return {err:'Answer all 3 questions (at least 2 characters each).'};
