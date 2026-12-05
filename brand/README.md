@@ -2,7 +2,7 @@
 
 Dark night-city look: near-black ground, faint grid, Chakra Petch display type, Inter body.
 Each skin has two neons: **lead** (actions, progress) and **system** (tabs, chips, selection).
-Skins live in `index.html` (search `QUEST FIT SKINS`); users pick one in Progress > Settings > Skin.
+Skins live in `index.html` (search `QUEST FIT SKINS`); users pick one in Settings > Look.
 
 | Skin | Ground | Lead | System |
 |---|---|---|---|

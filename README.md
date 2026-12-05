@@ -2,7 +2,7 @@
 
 A no-judgement fitness app that turns your health into a character sheet: Constitution, Strength, Agility, Stamina and Wisdom, scored 1 to 100 where 50 is average. 15-minute calisthenics workouts, a plate-style meal logger, weekly weigh-ins and measurable quests.
 
-Open the GitHub Pages link in Safari on iPhone, tap Share, then **Add to Home Screen**. Data is saved on your phone first. Create an account (username and password) in Progress > Settings to sync it to the cloud and use it on any phone. There's no password reset, so a backup code (Progress > Settings > Backup code) is still a good extra copy.
+Open the GitHub Pages link in Safari on iPhone, tap Share, then **Add to Home Screen**. Data is saved on your phone first. Create an account (username and password) in Settings to sync it to the cloud and use it on any phone. There's no password reset, so a backup code (Settings > Backup code) is still a good extra copy.
 
 ## Accounts
 
