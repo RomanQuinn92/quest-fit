@@ -1,4 +1,4 @@
--- Quest Fit: friends (stats only) and security-question password recovery.
+-- Quest Fit: friends (stats only) and security-question password recovery (3 questions).
 -- Run once after schema.sql: SQL Editor > New query > paste > Run. Safe to re-run.
 
 create extension if not exists pgcrypto with schema extensions;
@@ -25,24 +25,13 @@ create table if not exists public.friend_codes (
   created_at timestamptz not null default now()
 );
 
--- Recovery answers are hashed and only reachable through the functions below.
-create table if not exists public.recovery (
-  user_id      uuid primary key references auth.users (id) on delete cascade,
-  question     text not null,
-  answer_hash  text not null,
-  fails        int not null default 0,
-  locked_until timestamptz
-);
-
 alter table public.stats        enable row level security;
 alter table public.friends      enable row level security;
 alter table public.friend_codes enable row level security;
-alter table public.recovery     enable row level security;
 
 grant select, insert, update on public.stats to authenticated;
 grant select on public.friends to authenticated;
 grant select on public.friend_codes to authenticated;
-revoke all on public.recovery from anon, authenticated;
 
 drop policy if exists "stats: read own or friends" on public.stats;
 drop policy if exists "stats: insert own"          on public.stats;
@@ -121,64 +110,115 @@ language sql stable security definer set search_path = '' as $$
   order by f.created_at
 $$;
 
--- Recovery question. Answers are compared case- and space-insensitively.
+-- Recovery questions: each account answers 3. Forgot password asks one at random;
+-- 3 wrong answers moves to the next question, and missing all 3 locks resets for an hour.
+-- Answers are hashed and compared case- and space-insensitively.
 create or replace function public.qf_norm(p text) returns text
 language sql immutable set search_path = '' as $$
   select lower(regexp_replace(trim(coalesce(p, '')), '\s+', ' ', 'g'))
 $$;
 
-create or replace function public.set_recovery(p_question text, p_answer text) returns void
+-- Replaces the earlier single-question version.
+drop function if exists public.set_recovery(text, text);
+drop function if exists public.recovery_question(text);
+drop function if exists public.reset_password(text, text, text);
+drop table if exists public.recovery;
+
+create table if not exists public.recovery_answers (
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  idx         smallint not null check (idx between 0 and 2),
+  question    text not null,
+  answer_hash text not null,
+  primary key (user_id, idx)
+);
+create table if not exists public.recovery_state (
+  user_id      uuid primary key references auth.users (id) on delete cascade,
+  q_order      smallint[] not null,
+  pos          smallint not null default 0,
+  fails        smallint not null default 0,
+  locked_until timestamptz
+);
+alter table public.recovery_answers enable row level security;
+alter table public.recovery_state   enable row level security;
+revoke all on public.recovery_answers, public.recovery_state from anon, authenticated;
+
+create or replace function public.qf_shuffle() returns smallint[]
+language sql volatile set search_path = '' as $$
+  select array_agg(i::smallint order by random()) from generate_series(0, 2) i
+$$;
+
+create or replace function public.set_recovery(p_questions text[], p_answers text[]) returns void
 language plpgsql security definer set search_path = '' as $$
+declare i int;
 begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
-  if length(public.qf_norm(p_answer)) < 2 or length(trim(p_question)) < 5 then raise exception 'too_short'; end if;
-  insert into public.recovery (user_id, question, answer_hash)
-    values (auth.uid(), trim(p_question), extensions.crypt(public.qf_norm(p_answer), extensions.gen_salt('bf')))
-    on conflict (user_id) do update set question = excluded.question, answer_hash = excluded.answer_hash, fails = 0, locked_until = null;
+  if coalesce(array_length(p_questions, 1), 0) <> 3 or coalesce(array_length(p_answers, 1), 0) <> 3 then raise exception 'need_three'; end if;
+  if (select count(distinct trim(q)) from unnest(p_questions) q) <> 3 then raise exception 'duplicate_question'; end if;
+  for i in 1..3 loop
+    if length(public.qf_norm(p_answers[i])) < 2 or length(trim(coalesce(p_questions[i], ''))) < 5 then raise exception 'too_short'; end if;
+  end loop;
+  delete from public.recovery_answers where user_id = auth.uid();
+  insert into public.recovery_answers (user_id, idx, question, answer_hash)
+    select auth.uid(), g.n - 1, trim(p_questions[g.n]), extensions.crypt(public.qf_norm(p_answers[g.n]), extensions.gen_salt('bf'))
+    from generate_series(1, 3) as g(n);
+  insert into public.recovery_state (user_id, q_order) values (auth.uid(), public.qf_shuffle())
+    on conflict (user_id) do update set q_order = excluded.q_order, pos = 0, fails = 0, locked_until = null;
 end $$;
 
 create or replace function public.has_recovery() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.recovery where user_id = auth.uid())
+  select (select count(*) from public.recovery_answers where user_id = auth.uid()) = 3
 $$;
 
--- Signed-out: look up a username's question (null if none).
-create or replace function public.recovery_question(p_username text) returns text
-language sql stable security definer set search_path = '' as $$
-  select r.question from public.recovery r join auth.users u on u.id = r.user_id
-  where u.email = lower(trim(p_username)) || '@users.questfit.invalid'
-$$;
-
--- Signed-out: reset a password by answering the question.
--- Returns ok | wrong | locked | none | weak. Five wrong answers lock it for an hour.
-create or replace function public.reset_password(p_username text, p_answer text, p_new text) returns text
-language plpgsql security definer set search_path = '' as $$
-declare uid uuid; r public.recovery%rowtype;
+-- Signed-out: the question to answer now, as {q, tries} or {locked: true}; null if none.
+create or replace function public.recovery_question(p_username text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare uid uuid; s public.recovery_state%rowtype;
 begin
-  if length(coalesce(p_new, '')) < 8 then return 'weak'; end if;
   select id into uid from auth.users where email = lower(trim(p_username)) || '@users.questfit.invalid';
-  if uid is null then return 'none'; end if;
-  select * into r from public.recovery where user_id = uid for update;
-  if not found then return 'none'; end if;
-  if r.locked_until is not null and r.locked_until > now() then return 'locked'; end if;
-  if extensions.crypt(public.qf_norm(p_answer), r.answer_hash) <> r.answer_hash then
-    if r.fails + 1 >= 5 then
-      update public.recovery set fails = 0, locked_until = now() + interval '1 hour' where user_id = uid;
-      return 'locked';
+  if uid is null then return null; end if;
+  select * into s from public.recovery_state where user_id = uid;
+  if not found then return null; end if;
+  if s.locked_until is not null and s.locked_until > now() then return jsonb_build_object('locked', true); end if;
+  return jsonb_build_object('q', (select question from public.recovery_answers where user_id = uid and idx = s.q_order[s.pos + 1]), 'tries', 3 - s.fails);
+end $$;
+
+-- Signed-out: reset a password by answering the current question.
+-- Returns {r: ok | wrong (with tries left) | next (with the next question) | locked | none | weak}.
+create or replace function public.reset_password(p_username text, p_answer text, p_new text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid; s public.recovery_state%rowtype; h text;
+begin
+  if length(coalesce(p_new, '')) < 8 then return jsonb_build_object('r', 'weak'); end if;
+  select id into uid from auth.users where email = lower(trim(p_username)) || '@users.questfit.invalid';
+  if uid is null then return jsonb_build_object('r', 'none'); end if;
+  select * into s from public.recovery_state where user_id = uid for update;
+  if not found then return jsonb_build_object('r', 'none'); end if;
+  if s.locked_until is not null and s.locked_until > now() then return jsonb_build_object('r', 'locked'); end if;
+  select answer_hash into h from public.recovery_answers where user_id = uid and idx = s.q_order[s.pos + 1];
+  if h is null then return jsonb_build_object('r', 'none'); end if;
+  if extensions.crypt(public.qf_norm(p_answer), h) <> h then
+    if s.fails + 1 >= 3 then
+      if s.pos + 1 >= 3 then
+        update public.recovery_state set pos = 0, fails = 0, q_order = public.qf_shuffle(), locked_until = now() + interval '1 hour' where user_id = uid;
+        return jsonb_build_object('r', 'locked');
+      end if;
+      update public.recovery_state set pos = s.pos + 1, fails = 0 where user_id = uid;
+      return jsonb_build_object('r', 'next', 'q', (select question from public.recovery_answers where user_id = uid and idx = s.q_order[s.pos + 2]), 'tries', 3);
     end if;
-    update public.recovery set fails = r.fails + 1 where user_id = uid;
-    return 'wrong';
+    update public.recovery_state set fails = s.fails + 1 where user_id = uid;
+    return jsonb_build_object('r', 'wrong', 'tries', 3 - (s.fails + 1));
   end if;
   update auth.users set encrypted_password = extensions.crypt(p_new, extensions.gen_salt('bf')), updated_at = now() where id = uid;
   delete from auth.sessions where user_id = uid;
-  update public.recovery set fails = 0, locked_until = null where user_id = uid;
-  return 'ok';
+  update public.recovery_state set pos = 0, fails = 0, locked_until = null, q_order = public.qf_shuffle() where user_id = uid;
+  return jsonb_build_object('r', 'ok');
 end $$;
 
-revoke all on function public.qf_username(uuid) from public, anon, authenticated;
+revoke all on function public.qf_username(uuid), public.qf_shuffle() from public, anon, authenticated;
 revoke all on function public.my_friend_code(boolean), public.preview_friend(text), public.add_friend(text),
-  public.remove_friend(uuid), public.my_friends(), public.set_recovery(text, text), public.has_recovery() from public, anon;
+  public.remove_friend(uuid), public.my_friends(), public.set_recovery(text[], text[]), public.has_recovery() from public, anon;
 grant execute on function public.my_friend_code(boolean), public.preview_friend(text), public.add_friend(text),
-  public.remove_friend(uuid), public.my_friends(), public.set_recovery(text, text), public.has_recovery() to authenticated;
+  public.remove_friend(uuid), public.my_friends(), public.set_recovery(text[], text[]), public.has_recovery() to authenticated;
 revoke all on function public.recovery_question(text), public.reset_password(text, text, text) from public;
 grant execute on function public.recovery_question(text), public.reset_password(text, text, text) to anon, authenticated;

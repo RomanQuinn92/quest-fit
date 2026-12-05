@@ -394,7 +394,7 @@ const writeLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
 async function sbAuth(path,body){const r=await fetch(SB_URL+'/auth/v1/'+path,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw {...j,status:r.status};return j}
 const keepSess=(j,u)=>saveSess({...(sess||{}),at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,uid:j.user.id,u});
 async function token(){
- if(Date.now()>sess.exp-60000){try{keepSess(await sbAuth('token?grant_type=refresh_token',{refresh_token:sess.rt}),sess.u)}catch(e){if(e.status===400||e.status===401){saveSess(null);render()}throw e}}
+ if(Date.now()>sess.exp-60000){try{keepSess(await sbAuth('token?grant_type=refresh_token',{refresh_token:sess.rt}),sess.u)}catch(e){if(e.status===400||e.status===401)sessGone();throw e}}
  return sess.at}
 async function sbRest(method,q,body,table='saves'){const t=await token();const r=await fetch(SB_URL+'/rest/v1/'+table+q,{method,headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:body?JSON.stringify(body):undefined});if(!r.ok)throw {...await r.json().catch(()=>({})),status:r.status};return method==='GET'?r.json():null}
 const pull=async()=>(await sbRest('GET','?select=data,updated_at&user_id=eq.'+sess.uid))[0]||null;
@@ -419,7 +419,7 @@ function acctCard(){
  if(!sbOn())return '';
  if(!sess)return `<div class="toggle" style="display:block"><div><p class="mut">Save your progress online and pick it up on any phone.</p></div><div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="btn ghost" style="flex:1" data-act="acct" data-v="in">Log in</button><button class="btn" style="flex:1" data-act="acct" data-v="up">Create account</button></div></div>`;
  const note=acctNote;acctNote='';
- return `<div class="toggle" style="display:block"><div><b>Signed in as <span style="color:var(--cy)">${esc(sess.u)}</span></b><p class="mut"><span id="syncTxt" aria-live="polite">${syncText()}</span></p>${note?`<p style="margin-top:6px;color:var(--cy)" role="status">${note}</p>`:''}</div><div class="row" style="margin-top:12px;flex-wrap:nowrap;gap:8px"><button class="btn ghost" style="flex:1" data-act="pw">Change password</button><button class="btn ghost" style="flex:1" data-act="logout">${logoutWarn?'Log out anyway':'Log out'}</button></div>${logoutWarn?'<p style="margin-top:8px;color:var(--o)">Some changes haven’t reached your account yet, and logging out removes this phone’s copy. Connect to the internet first, or tap again to log out anyway.</p>':''}</div><div class="toggle"><div><b>Recovery question</b><p class="mut">${sess.rq===false?'Not set. Add one so you can reset a forgotten password.':sess.rq?'Set. Lets you reset a forgotten password.':'Lets you reset a forgotten password.'}</p></div><button class="btn ${sess.rq===false?'':'ghost'}" data-act="rq">${sess.rq===false?'Set up':'Change'}</button></div>`}
+ return `<div class="toggle" style="display:block"><div><b>Signed in as <span style="color:var(--cy)">${esc(sess.u)}</span></b><p class="mut"><span id="syncTxt" aria-live="polite">${syncText()}</span></p>${note?`<p style="margin-top:6px;color:var(--cy)" role="status">${note}</p>`:''}</div><div class="row" style="margin-top:12px;flex-wrap:nowrap;gap:8px"><button class="btn ghost" style="flex:1" data-act="pw">Change password</button><button class="btn ghost" style="flex:1" data-act="logout">${logoutWarn?'Log out anyway':'Log out'}</button></div>${logoutWarn?'<p style="margin-top:8px;color:var(--o)">Some changes haven’t reached your account yet, and logging out removes this phone’s copy. Connect to the internet first, or tap again to log out anyway.</p>':''}</div><div class="toggle"><div><b>Recovery questions</b><p class="mut">${sess.rq===false?'Not set. Add them so you can reset a forgotten password.':sess.rq?'Set. Lets you reset a forgotten password.':'Lets you reset a forgotten password.'}</p></div><button class="btn ${sess.rq===false?'':'ghost'}" data-act="rq">${sess.rq===false?'Set up':'Change'}</button></div>`}
 let gate=false,acctNote='';
 function openPw(){
  $('#over').hidden=false;
@@ -482,13 +482,13 @@ async function acctSubmit(){
  if(up&&p.length<8){err.textContent='Passwords need at least 8 characters.';return}
  if(up&&p!==$('#aP2').value){err.textContent='The passwords don’t match.';return}
  if(!p){err.textContent='Enter your password.';return}
- if(up&&$('#rqA').value.trim().length<2){err.textContent='Add an answer to your recovery question.';return}
+ const rr=up?rqRead():null;if(rr&&rr.err){err.textContent=rr.err;return}
  acctBusy=true;go.disabled=true;go.textContent=up?'Creating…':'Logging in…';err.textContent='';
  try{
   const j=await sbAuth(up?'signup':'token?grant_type=password',{email:u+'@'+SB_DOMAIN,password:p,...(up?{data:{username:u}}:{})});
   if(!j.access_token)throw {msg:'no session'};
   keepSess(j,u);sess.syncedAt=0;saveSess(sess);logoutWarn=false;gate=false;
-  if(up){try{await rpc('set_recovery',{p_question:$('#rqQ').value,p_answer:$('#rqA').value});sess.rq=true}catch(e){sess.rq=false}saveSess(sess);
+  if(up){try{await rpc('set_recovery',{p_questions:rr.qs,p_answers:rr.as});sess.rq=true}catch(e){sess.rq=false}saveSess(sess);
    if(!S.sample)await push();acctDone(S.sample?'Account created. Now let’s build your plan.':'Account created. Your progress is saved to it.',true);const go=S.sample&&window.qfSetup?window.qfSetup:null;if(!(await checkPendingFriend(go))&&go)go();return}
   const r=await pull();
   if(!r){if(!S.sample)await push();acctDone('Logged in.');return}
@@ -525,15 +525,19 @@ document.addEventListener('submit',e=>{if(e.target.id==='acctForm'){e.preventDef
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncDown()});
 addEventListener('online',()=>{syncErr=false;dirty()?push():syncDown()});
 // ---- Recovery question + friends (stats only) ----
-const RQS=['What was the name of your first pet?','What city were you born in?','What was the make of your first car?','What street did you grow up on?','What was your childhood nickname?','What is the name of your favorite teacher?','What is your favorite movie?'];
+const RQS=['What was the name of your first pet?','What city were you born in?','What was the make of your first car?','What street did you grow up on?','What was your childhood nickname?','What is the name of your favorite teacher?','What is your favorite movie?','What was the name of your elementary school?','What is your mother’s middle name?','What was your first job?','What is your favorite sports team?','In what city did your parents meet?'];
 const STATS=[['con','Constitution'],['str','Strength'],['agi','Agility'],['sta','Stamina'],['wis','Wisdom']];
 let fr={code:null,list:null,loaded:0,msg:'',rm:null},friendThen=null,rqNudged=false;
 async function rpc(fn,args,auth=true){const h={apikey:SB_KEY,'Content-Type':'application/json'};if(auth)h.Authorization='Bearer '+await token();
  const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args||{})});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){j=t}
  if(!r.ok)throw {...(j&&typeof j==='object'?j:{}),status:r.status};return j}
-const rqFields=(cur)=>`<label class="q" for="rqQ" style="display:block">Recovery question</label><select id="rqQ">${RQS.map(q=>`<option ${q===cur?'selected':''}>${esc(q)}</option>`).join('')}</select>
- <label class="q" for="rqA" style="display:block">Answer</label><input id="rqA" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" required>
- <p class="mut" style="margin-top:6px;font-size:14px">If you forget your password, answering this lets you set a new one. Capital letters and extra spaces don’t matter.</p>`;
+const rqFields=()=>`<p class="q" style="margin-bottom:0">Recovery questions</p><p class="mut" style="margin-top:4px;font-size:14px">Pick 3 and answer each. If you forget your password, we’ll ask you one of them. Capital letters and extra spaces don’t matter.</p>
+ ${[0,1,2].map(i=>`<label class="q" for="rqQ${i}" style="display:block;font-size:14px">Question ${i+1}</label><select id="rqQ${i}">${RQS.map((q,j)=>`<option ${j===i?'selected':''}>${esc(q)}</option>`).join('')}</select>
+ <input id="rqA${i}" aria-label="Answer to question ${i+1}" placeholder="Your answer" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" style="margin-top:8px" required>`).join('')}`;
+function rqRead(){const qs=[0,1,2].map(i=>$('#rqQ'+i).value),as=[0,1,2].map(i=>$('#rqA'+i).value);
+ if(new Set(qs).size<3)return {err:'Pick 3 different questions.'};
+ if(as.some(a=>a.trim().length<2))return {err:'Answer all 3 questions (at least 2 characters each).'};
+ return {qs,as}}
 function myStats(){try{const st=strScore(),f=foodSmarts();return {con:conScore(),str:st?st.v:null,agi:agiScore(),sta:staScore(),wis:f?f.v:null}}catch(e){return {}}}
 async function publishStats(){
  if(!sess||S.sample||!S.profile)return;const st=myStats(),k=JSON.stringify(st);if(sess.pub===k)return;
@@ -542,20 +546,22 @@ async function checkRecovery(){if(!sess||sess.rq===true)return;try{sess.rq=!!(aw
  if(!sess.rq&&!rqNudged&&$('#over').hidden){rqNudged=true;openRq(true)}}
 function openRq(nudge){
  $('#over').hidden=false;
- $('#over').innerHTML=`<div class="wrap" style="padding-top:28px"><h1>${nudge?'Protect your account':'Recovery question'}</h1><p class="coach" style="margin-top:10px">${nudge?'Add a recovery question so you can reset your password if you ever forget it.':'Pick a question only you can answer.'}</p>
+ $('#over').innerHTML=`<div class="wrap" style="padding-top:28px"><h1>${nudge?'Protect your account':'Recovery questions'}</h1><p class="coach" style="margin-top:10px">${nudge?'Add recovery questions so you can reset your password if you ever forget it.':'Pick questions only you can answer. Saving replaces your old ones.'}</p>
  <form id="rqForm" novalidate>${rqFields()}<p id="rqErr" role="alert" style="margin-top:12px;color:var(--o);min-height:1.5em"></p>
  <div class="row" style="margin-top:16px;flex-wrap:nowrap"><button type="button" class="btn ghost" data-act="rqx">${nudge?'Later':'Cancel'}</button><button class="btn" style="flex:1" id="rqGo">Save</button></div></form></div>`;
  scrollTo(0,0)}
 async function rqSubmit(){
- const err=$('#rqErr'),go=$('#rqGo'),q=$('#rqQ').value,a=$('#rqA').value;
- if(a.trim().length<2){err.textContent='Answers need at least 2 characters.';return}
+ const err=$('#rqErr'),go=$('#rqGo'),rr=rqRead();
+ if(rr.err){err.textContent=rr.err;return}
  go.disabled=true;go.textContent='Saving…';
- try{await rpc('set_recovery',{p_question:q,p_answer:a});sess.rq=true;saveSess(sess);acctNote='Recovery question saved.';$('#over').hidden=true;if(tab==='settings'){render();scrollTo(0,0)}}
+ try{await rpc('set_recovery',{p_questions:rr.qs,p_answers:rr.as});sess.rq=true;saveSess(sess);acctNote='Recovery questions saved.';$('#over').hidden=true;if(tab==='settings'){render();scrollTo(0,0)}}
  catch(e){err.textContent=authMsg(e);go.disabled=false;go.textContent='Save'}}
 let fg={u:'',q:null};
+const LOCKED='Too many wrong answers. Try again in an hour.',NOREC='This account has no recovery questions, so its password can’t be reset here.';
+const triesTxt=n=>n===1?'Last try on this question.':n+' tries left on this question.';
 function openForgot(u){
  fg={u:(u||'').trim().toLowerCase(),q:null};$('#over').hidden=false;
- $('#over').innerHTML=`<div class="wrap" style="padding-top:28px"><h1>Reset password</h1><p class="coach" style="margin-top:10px">Answer your recovery question to set a new password.</p>
+ $('#over').innerHTML=`<div class="wrap" style="padding-top:28px"><h1>Reset password</h1><p class="coach" style="margin-top:10px">Answer one of your recovery questions to set a new password.</p>
  <form id="fgForm" novalidate><label class="q" for="fgU" style="display:block">Username</label><input id="fgU" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" value="${esc(fg.u)}" required>
  <div id="fgStep2"></div><p id="fgErr" role="alert" style="margin-top:12px;color:var(--o);min-height:1.5em"></p>
  <div class="row" style="margin-top:16px;flex-wrap:nowrap"><button type="button" class="btn ghost" data-act="acct" data-v="in">Back</button><button class="btn" style="flex:1" id="fgGo">Next</button></div></form></div>`;
@@ -566,9 +572,11 @@ async function fgSubmit(){
  if(!/^[a-z0-9_]{3,20}$/.test(u)){err.textContent='Enter your username.';return}
  acctBusy=true;go.disabled=true;
  try{
-  if(!fg.q||fg.u!==u){fg.u=u;fg.q=await rpc('recovery_question',{p_username:u},false);
-   if(!fg.q){err.textContent='This account has no recovery question, so its password can’t be reset here.';return}
-   $('#fgStep2').innerHTML=`<p class="q">${esc(fg.q)}</p><label class="q" for="fgA" style="display:block;margin-top:4px">Your answer</label><input id="fgA" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" required>
+  if(!fg.q||fg.u!==u){fg.u=u;const rq=await rpc('recovery_question',{p_username:u},false);fg.q=null;
+   if(!rq){err.textContent=NOREC;return}
+   if(rq.locked){err.textContent=LOCKED;return}
+   fg.q=rq.q;
+   $('#fgStep2').innerHTML=`<p class="q" id="fgQ">${esc(fg.q)}</p><p class="mut" id="fgT" style="font-size:14px;margin-top:2px">${triesTxt(rq.tries)}</p><label class="q" for="fgA" style="display:block;margin-top:4px">Your answer</label><input id="fgA" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" required>
     <label class="q" for="fgN" style="display:block">New password</label><input id="fgN" type="password" autocomplete="new-password" required>
     <label class="q" for="fgN2" style="display:block">Confirm new password</label><input id="fgN2" type="password" autocomplete="new-password" required><p class="mut" style="margin-top:6px;font-size:14px">At least 8 characters.</p>`;
    go.textContent='Reset password';$('#fgA').focus();return}
@@ -576,11 +584,14 @@ async function fgSubmit(){
   if(!a.trim()){err.textContent='Enter your answer.';return}
   if(n.length<8){err.textContent='New passwords need at least 8 characters.';return}
   if(n!==$('#fgN2').value){err.textContent='The new passwords don’t match.';return}
-  const r=await rpc('reset_password',{p_username:u,p_answer:a,p_new:n},false);
-  if(r==='ok'){openAcct('in',u,'Password reset. Log in with your new password.');return}
-  err.textContent={wrong:'That answer doesn’t match. Check the spelling and try again.',locked:'Too many wrong answers. Try again in an hour.',weak:'New passwords need at least 8 characters.',none:'This account has no recovery question, so its password can’t be reset here.'}[r]||'Something went wrong. Try again.'}
+  const r=(await rpc('reset_password',{p_username:u,p_answer:a,p_new:n},false))||{};
+  if(r.r==='ok'){openAcct('in',u,'Password reset. Log in with your new password.');return}
+  if(r.r==='wrong'||r.r==='next'){if(r.q){fg.q=r.q;$('#fgQ').textContent=r.q}$('#fgT').textContent=triesTxt(r.tries);$('#fgA').value='';$('#fgA').focus();
+   err.textContent=r.r==='next'?'Three misses on that one. Try this question instead.':'That answer doesn’t match.';return}
+  if(r.r==='locked'){fg.q=null;$('#fgStep2').innerHTML=''}
+  err.textContent={locked:LOCKED,weak:'New passwords need at least 8 characters.',none:NOREC}[r.r]||'Something went wrong. Try again.'}
  catch(e){err.textContent=authMsg(e)}
- finally{acctBusy=false;go.disabled=false}}
+ finally{acctBusy=false;go.disabled=false;if(!fg.q)go.textContent='Next'}}
 async function loadFriends(force){
  if(!sess||!sbOn())return;if(!force&&Date.now()-fr.loaded<30000)return;fr.loaded=Date.now();
  try{const [c,l]=await Promise.all([rpc('my_friend_code'),rpc('my_friends')]);fr.code=c;fr.list=l||[]}catch(e){fr.loaded=0;return}
@@ -642,7 +653,15 @@ document.addEventListener('submit',e=>{
  if(e.target.id==='fAdd'){e.preventDefault();tryAddCode($('#fCode').value)}
 });
 
-if(sess)setTimeout(()=>{syncDown();checkPendingFriend(S.sample&&window.qfSetup?window.qfSetup:null)},0);
+// A saved login whose account was deleted or signed out elsewhere goes back to the log-in screen.
+function sessGone(t){
+ if(t)fetch(SB_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t}}).catch(()=>{});
+ saveSess(null);fr={code:null,list:null,loaded:0,msg:'',rm:null};rqNudged=false;syncErr=false;logoutWarn=false;
+ tab='today';render();scrollTo(0,0);if(sbOn())openWelcome()}
+async function verifySess(){
+ if(!sess||!sbOn())return;
+ try{const r=await fetch(SB_URL+'/auth/v1/user',{headers:{apikey:SB_KEY,Authorization:'Bearer '+await token()}});if(sess&&[401,403,404].includes(r.status))sessGone()}catch(e){}}
+if(sess)setTimeout(async()=>{await verifySess();if(!sess)return;syncDown();checkPendingFriend(S.sample&&window.qfSetup?window.qfSetup:null)},0);
 
 function say(t){if(!S.voice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.02;speechSynthesis.speak(u)}catch(e){}}
 
@@ -958,7 +977,7 @@ function vSettings(){
  <div class="card"><h3>Workouts and coach</h3>${sw('voice','Coach voice','Spoken cues during workouts')}${sw('reps','Track reps','Count reps between sets (optional)')}</div>
  <div class="card"><h3>Your plan</h3><div class="toggle"><div><b>${esc(p.name)}’s plan</b><p class="mut">${goalsText(p)} · ${p.days} days a week${showW()?' · '+types().map(k=>({cal:'bodyweight',weights:'weights',cardio:'cardio'})[k]).join(', '):''}${p.life?' · '+({sedentary:'sedentary',active:'active',very:'very active'}[p.life])+' now':''}</p></div><button class="btn ghost" data-act="setup">Redo setup</button></div></div>
  ${friendsCard()}
- <div class="card"><h3>Your data</h3> <div class="toggle"><div><b>Clear all data</b><p class="mut">${confirmClear?'This cannot be undone. Are you sure?':'Start completely fresh'}</p></div>${confirmClear?`<div class="row"><button class="btn ghost" data-act="noclear">Keep</button><button class="btn" data-act="clear">Clear</button></div>`:`<button class="btn ghost" data-act="askclear">Clear</button>`}</div></div></div>`;
+ <div class="card"><h3>Your data</h3> <div class="toggle"><div><b>Clear all data</b><p class="mut">${confirmClear?'This cannot be undone. Are you sure?':sess?'Wipes this phone and logs you out. Your account stays.':'Start completely fresh'}</p></div>${confirmClear?`<div class="row"><button class="btn ghost" data-act="noclear">Keep</button><button class="btn" data-act="clear">Clear</button></div>`:`<button class="btn ghost" data-act="askclear">Clear</button>`}</div></div></div>`;
 }
 function gearCard(){const g=gearOf(S.profile);return `<div class="card"><h3>Equipment</h3><p class="mut">What you can use for workouts. Your plan adjusts to match.</p><div class="chips" style="margin-top:12px">${Object.entries(GEARS).map(([k,l])=>`<button type="button" class="chip ${g.includes(k)?'on':''}" data-act="gear" data-v="${k}" aria-pressed="${g.includes(k)}">${l}</button>`).join('')}</div></div>`}
 let chartRO=null;
@@ -1194,7 +1213,7 @@ document.addEventListener('click',e=>{
  if(a==='ck'||a==='rd'){if(a==='ck')cKind=v;else rDist=v;render();const d=$('.staD');if(d)d.open=true}
  if(a==='askclear'){confirmClear=true;render()}
  if(a==='noclear'){confirmClear=false;render()}
- if(a==='clear'){try{localStorage.removeItem(KEY)}catch(e){}S=sample();confirmClear=false;openSetup()}
+ if(a==='clear'){try{localStorage.removeItem(KEY)}catch(e){}S=sample();confirmClear=false;if(sess)sessGone(sess.at);else if(sbOn())openWelcome();else openSetup()}
 });
 document.addEventListener('input',e=>{const f=e.target.dataset.f;if(f&&O){setP(O,f,f==='life'?+e.target.value:e.target.value);if(f==='life'){const an=$('#actNow');if(an)an.textContent=ACT[O.life];e.target.setAttribute('aria-valuetext',ACT[O.life]);document.querySelectorAll('.actl span').forEach((x,k)=>x.classList.toggle('on',k===O.life))}if(f==='target'||f==='longTarget'){suggestLong();const ws=$('#wsum');if(ws)ws.innerHTML=wsum()}updNext()}if(e.target.id==='ctT'){ct.target=e.target.value;const pos=e.target.selectionStart,sc=window.scrollY;render();scrollTo(0,sc);const c=$('#ctT');if(c){c.focus();try{c.setSelectionRange(pos,pos)}catch(_){}}}if(e.target.id==='fq'){pQ=e.target.value;const pos=e.target.selectionStart;render();const f=$('#fq');if(f){f.focus();try{f.setSelectionRange(pos,pos)}catch(_){}}}});
 document.addEventListener('dragstart',e=>{const p=e.target.closest&&e.target.closest('.pref');if(p){dragI=+p.dataset.i;p.classList.add('drag');try{e.dataTransfer.setData('text/plain',p.dataset.i)}catch(_){}}});
