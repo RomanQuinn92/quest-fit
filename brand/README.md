@@ -13,4 +13,4 @@ Skins live in `index.html` (search `QUEST FIT SKINS`); users pick one in Progres
 
 Exploration board: https://claude.ai/artifact/DDCiGJFc1PE1hUk66RJCvj
 
-To do: redraw the app icon (`icons/`) in Acid Volt colors.
+App icon source: `brand/icon.svg` (Acid Volt). Re-render the PNGs in `icons/` at 512, 192 and 180 px after editing it.
