@@ -667,9 +667,12 @@ function rate(text,full){
  let s=3+Math.min(g,3)*.7-Math.min(b,3)+({'Still hungry':0,'Content':.5,'Very full':-.5,'Stuffed':-1.5}[full]||0);
  return Math.max(1,Math.min(5,Math.round(s)));
 }
+// under 2 stars the coach gets a little cheeky; never the same line twice in a row
+const LOWM=['Looks like a cheat day! Let’s get back on track soon.','Your taste buds won that round. Your goals want a rematch next meal.','That plate was more party than fuel. Next one’s for the gains.','Bold choice. Your next workout may have a few words with you.','We’ll call that one research. Next meal, redemption.','Delicious, probably. Helpful, not so much. Let’s fix it next meal.','Even superheroes have off days. Suit back up next meal.'];
+let lowLast=-1;const lowLine=()=>{let i=Math.floor(Math.random()*LOWM.length);if(i===lowLast)i=(i+1)%LOWM.length;lowLast=i;return LOWM[i]};
 function mealNote(st,full,text=''){
  const treat=/ice cream|cake|donut|doughnut|cookie|candy|chocolate|pizza|fries|milkshake|shake|cheesecake|brownie/i.test(text);
- const a=treat&&st<=3?'Looks like a treat day. Enjoy it, then let\u2019s get back on track next meal.':st>=4?'Great choice. That is fuel that works for you.':st===3?'Solid meal. Add a veggie or some protein next time and it is a five.':tone('No guilt here. Your next meal is a fresh start.','Not your best. Fix it at the next meal.');
+ const a=st<2?lowLine():treat&&st<=3?'Looks like a treat day. Enjoy it, then let\u2019s get back on track next meal.':st>=4?'Great choice. That is fuel that works for you.':st===3?'Solid meal. Add a veggie or some protein next time and it is a five.':tone('No guilt here. Your next meal is a fresh start.','Not your best. Fix it at the next meal.');
  const b={'Stuffed':' Try eating a little slower next time so your body can tell you when it has had enough.','Very full':' Next time, pause halfway and check in with yourself.','Still hungry':' Still hungry is okay. Grab some fruit or yogurt if you need it.','Content':' Content is exactly the feeling we are after.'}[full]||'';
  return a+b;
 }
@@ -1480,7 +1483,7 @@ function scorePlate(full){const it=plateItems();let sc=3+it.reduce((a,x)=>a+(x.f
  sc+=({'Still hungry':0,'Content':.4,'Very full':-.5,'Stuffed':-1.2}[full]||0);return Math.max(1,Math.min(5,Math.round(sc*2)/2))}
 function plateNote(st,full){const it=plateItems(),bad=it.filter(x=>x.f.why&&x.f.pt<0).sort((a,b)=>a.f.pt-b.f.pt),good=it.filter(x=>x.f.pt>=1);
  const treat=it.some(x=>['Ice cream','Cake or cookies','Candy','Chocolate'].includes(x.n));
- let t=treat&&st<=3?'Looks like a treat day. Enjoy it, then let’s get back on track next meal.':st>=4?tone('Great plate. That’s fuel that works for you.','Strong plate. That’s how it’s done.'):st>=3?'Solid meal with room to grow.':tone('No guilt here. Your next meal is a fresh start.','Not your best. Fix it at the next meal.');
+ let t=st<2?lowLine():treat&&st<=3?'Looks like a treat day. Enjoy it, then let’s get back on track next meal.':st>=4?tone('Great plate. That’s fuel that works for you.','Strong plate. That’s how it’s done.'):st>=3?'Solid meal with room to grow.':tone('No guilt here. Your next meal is a fresh start.','Not your best. Fix it at the next meal.');
  if(bad.length)t+=' Heads up: '+bad[0].f.why+(bad[1]&&bad[1].f.why!==bad[0].f.why?', and '+bad[1].f.why:'')+'.';
  if(good.length&&st>=3)t+=' Nice work on the '+good.slice(0,2).map(x=>x.n.toLowerCase()).join(' and ')+'.';
  if(!it.some(x=>x.f.g==='produce'||['Lettuce, tomato, onion','Avocado','Salsa'].includes(x.n)))t+=' Try adding a veggie or fruit next time. It’s the fastest way to a higher score.';
