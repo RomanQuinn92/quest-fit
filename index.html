@@ -824,7 +824,7 @@ const order=()=>{const t=types(),o=rr(t.map(k=>k==='cardio'?cardioPlans(t.length
 const testMoves=()=>rr(types().map(k=>TYPES[k].test)).slice(0,8);
 const mins=p=>p.intervals?sessionMin():Math.round((p.work+p.rest)*p.moves.length*p.rounds/60);
 
-const sample=()=>({sample:true,voice:true,reps:false,
+const sample=()=>({sample:true,voice:true,reps:true,
  profile:{name:'Alex',sex:'Male',age:35,goals:['lose'],hFt:5,hIn:11,weight:212,goal:'lose',target:190,weeks:26,start:daysAgo(35),types:['cal','cardio'],gear:['route'],life:'sedentary',lifeWant:'active',focus:'both',level:'beginner',days:3},
  weighins:[[35,212],[28,210.4],[21,209],[14,209.6],[7,207.8]].map(([d,lb])=>({date:daysAgo(d),lb})),
  workouts:[{date:daysAgo(3),plan:'push',feel:'Tough',mins:15},{date:daysAgo(1),plan:'legs',feel:'Just right',mins:15}],
@@ -858,6 +858,8 @@ try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 let isNew=false;
 if(!S||!S.profile){if(window.claude?.hot?.data?.profile)S=window.claude.hot.data;else{S=sample();isNew=true}}
 if(!S.mealTimes)S.mealTimes={Breakfast:'07:30',Lunch:'12:00',Dinner:'18:00'};
+// rep counting is on by default: switched on once for saves made before that, after which turning it off sticks
+const repsDefault=()=>{if(!S.repsOn){S.reps=true;S.repsOn=1}};repsDefault();
 const save=()=>{S.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}schedulePush()};
 window.claude?.hot?.snapshot?.(()=>S);
 let tab='today';
@@ -887,7 +889,7 @@ async function push(){
  try{await sbRest('POST','?on_conflict=user_id',{user_id:sess.uid,username:sess.u,data:S,updated_at:new Date(at).toISOString()});if(sess){sess.syncedAt=Math.max(sess.syncedAt||0,at);saveSess(sess)}syncErr=false;publishStats()}catch(e){syncErr=true}
  updAcct()}
 function schedulePush(){if(!sess||S.sample)return;clearTimeout(pushT);pushT=setTimeout(push,1500);updAcct()}
-function adopt(r){S=r.data;if(!S.mealTimes)S.mealTimes={Breakfast:'07:30',Lunch:'12:00',Dinner:'18:00'};S.updatedAt=Date.parse(r.updated_at);writeLocal();sess.syncedAt=S.updatedAt;saveSess(sess)}
+function adopt(r){S=r.data;if(!S.mealTimes)S.mealTimes={Breakfast:'07:30',Lunch:'12:00',Dinner:'18:00'};repsDefault();S.updatedAt=Date.parse(r.updated_at);writeLocal();sess.syncedAt=S.updatedAt;saveSess(sess)}
 async function syncDown(){
  if(!sess||!sbOn())return;
  try{const r=await pull();syncErr=false;
@@ -1908,7 +1910,7 @@ function nextHint(){const s=steps()[oi],t=+O.target,l=+O.longTarget;
 function updNext(){const b=$('[data-act=onext]');if(b){const c=canNext();b.disabled=!c;b.style.opacity=c?1:.4;const n=$('#nhint');if(n)n.textContent=c?'':nextHint()}}
 function finishSetup(){
  const keep=!S.sample,lose=O.goals.includes('lose'),vs=lose?[verdictFor('lose')]:[];
- S={sample:false,voice:S.voice!==false,reps:!!S.reps,mealTimes:S.mealTimes,profile:{name:O.name.trim(),coachStyle:O.coachStyle,sex:O.sex,age:+O.age,hFt:+O.hFt,hIn:+O.hIn||0,weight:+O.weight,life:+O.life,lifeLabel:ACT[O.life],focus:O.focus,mpd:+O.mpd,overall:O.overall,goals:O.goals.slice(),methods:O.focus==='diet'?[]:O.methods.slice(),gear:O.gear.slice(),types:O.focus==='diet'?[]:O.types.slice(),
+ S={sample:false,voice:S.voice!==false,reps:S.reps!==false,repsOn:1,mealTimes:S.mealTimes,profile:{name:O.name.trim(),coachStyle:O.coachStyle,sex:O.sex,age:+O.age,hFt:+O.hFt,hIn:+O.hIn||0,weight:+O.weight,life:+O.life,lifeLabel:ACT[O.life],focus:O.focus,mpd:+O.mpd,overall:O.overall,goals:O.goals.slice(),methods:O.focus==='diet'?[]:O.methods.slice(),gear:O.gear.slice(),types:O.focus==='diet'?[]:O.types.slice(),
   goal:lose?'lose':({strong:'strong',fast:'fast'}[O.overall]||'healthy'),target:lose?+O.target:0,weeks:lose?+O.weeks:4,longTarget:lose&&+O.longTarget>0&&+O.longTarget<+O.target?+O.longTarget:0,longWeeks:+O.longWeeks,start:today(),amb:vs.length?Math.max(...vs.map(ambOf)):0,tgs:[],mg:null,lightCardio:O.lightCardio==='yes'&&lose&&!O.types.includes('cardio'),level:O.level,days:+O.days},
   weighins:keep?S.weighins:[],workouts:keep?S.workouts:[],meals:keep?S.meals:[],tests:keep?(S.tests||[]):[],lifts:keep?(S.lifts||[]):[],agi:keep?(S.agi||[]):[],runs:keep?(S.runs||[]):[],cardio:keep?(S.cardio||[]):[],vitals:keep?(S.vitals||[]):[]};
  if(!S.weighins.length||S.weighins[S.weighins.length-1].date!==today())S.weighins.push({date:today(),lb:+O.weight});
