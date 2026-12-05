@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#08090c">
-<script>try{var k=localStorage.getItem('questfit-session')?JSON.parse(localStorage.getItem('steady-coach-v1')).skin:'iron';if(k)document.documentElement.dataset.skin=k}catch(e){}</script>
+<meta name="theme-color" content="#0a0a0a">
+<script>document.documentElement.dataset.skin='iron';try{var k=localStorage.getItem('questfit-session')&&JSON.parse(localStorage.getItem('steady-coach-v1')).skin;if(k)document.documentElement.dataset.skin=k}catch(e){}</script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-180.png?v=2">
 <title>Quest Fit</title>
@@ -165,7 +165,7 @@ input.act::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:
 .ib{width:40px;height:40px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--ink);font-size:16px;flex:none}
 .ib:disabled{opacity:.3}
 @media(max-width:420px){.wrow{grid-template-columns:minmax(0,1fr)}.ib{width:36px;height:36px}}
-/* QUEST FIT SKINS, picked in Settings (data-skin on <html>). --o = lead color (actions, progress), --cy = system color (chrome, selection). Default: Sprint (volt). The login screens always use Iron. */
+/* QUEST FIT SKINS, picked in Settings (data-skin on <html>). --o = lead color (actions, progress), --cy = system color (chrome, selection). Default: Iron. The login screens always use Iron. */
 :root,:root[data-theme=light],:root[data-theme=dark],:root[data-skin=volt]{color-scheme:dark;--bg:#08090c;--bg-rgb:8 9 12;--ink:#eef2e6;--mut:#9aa192;--o:#c6ff3d;--o-rgb:198 255 61;--od:#d6ff6e;--o2:#f0ff8a;--g:#0a8f9d;--soft:#11141a;--line:#232832;--cy:#a57bff;--cy-rgb:165 123 255;--oink:#0b0f02;--cyink:#0e0620;--b1:#14102a;--b2:#0d1408}
 :root[data-skin=ember]{color-scheme:dark;--bg:#0b0810;--bg-rgb:11 8 16;--ink:#f4ece6;--mut:#a6969f;--o:#ff7a1a;--o-rgb:255 122 26;--od:#ff9142;--o2:#ffb36b;--g:#0a8f9d;--soft:#16111c;--line:#2a2233;--cy:#c084fc;--cy-rgb:192 132 252;--oink:#140700;--cyink:#1a0b2b;--b1:#2a0f1a;--b2:#140d24}
 :root[data-skin=teal]{color-scheme:dark;--bg:#050d0f;--bg-rgb:5 13 15;--ink:#e4f4f1;--mut:#8aa4a0;--o:#19f5c1;--o-rgb:25 245 193;--od:#52ffd6;--o2:#9bffe6;--g:#0a8f9d;--soft:#0b181b;--line:#18302f;--cy:#ffb627;--cy-rgb:255 182 39;--oink:#02130f;--cyink:#1a1000;--b1:#062024;--b2:#1a1406}
@@ -550,8 +550,8 @@ if(!S.mealTimes)S.mealTimes={Breakfast:'07:30',Lunch:'12:00',Dinner:'18:00'};
 const save=()=>{S.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}schedulePush()};
 window.claude?.hot?.snapshot?.(()=>S);
 let tab='today';
-const SKINS=[['volt','Sprint','#c6ff3d','#a57bff','#08090c'],['ember','Burn','#ff7a1a','#c084fc','#0b0810'],['teal','Cooldown','#19f5c1','#ffb627','#050d0f'],['neon','Pulse','#ff2a6d','#29e7ff','#07090f'],['iron','Iron','#f5f5f5','#8a8a8a','#0a0a0a']];
-const curSkin=()=>SKINS.some(x=>x[0]===S.skin)?S.skin:'volt';
+const SKINS=[['iron','Iron','#f5f5f5','#8a8a8a','#0a0a0a'],['volt','Sprint','#c6ff3d','#a57bff','#08090c'],['ember','Burn','#ff7a1a','#c084fc','#0b0810'],['teal','Cooldown','#19f5c1','#ffb627','#050d0f'],['neon','Pulse','#ff2a6d','#29e7ff','#07090f']];
+const curSkin=()=>SKINS.some(x=>x[0]===S.skin)?S.skin:'iron';
 const onLogin=()=>{const o=document.getElementById('over');return !!o&&!o.hidden&&!sess&&!!o.querySelector('.welcome,#acctForm,#fgForm')};
 function applySkin(){const k=onLogin()?'iron':curSkin();document.documentElement.dataset.skin=k;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=SKINS.find(x=>x[0]===k)[4]}
 // ---- Accounts: username + password via Supabase, one cloud save per account ----

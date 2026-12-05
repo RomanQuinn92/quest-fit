@@ -7,11 +7,11 @@ The signed-out screens (welcome, log in, create account, reset password) always 
 
 | Scheme | Key | Ground | Lead | System |
 |---|---|---|---|---|
-| Sprint (default) | `volt` | `#08090c` | `#c6ff3d` | `#a57bff` |
+| Iron (default) | `iron` | `#0a0a0a` | `#f5f5f5` | `#a3a3a3` |
+| Sprint | `volt` | `#08090c` | `#c6ff3d` | `#a57bff` |
 | Burn | `ember` | `#0b0810` | `#ff7a1a` | `#c084fc` |
 | Cooldown | `teal` | `#050d0f` | `#19f5c1` | `#ffb627` |
 | Pulse | `neon` | `#07090f` | `#ff2a6d` | `#29e7ff` |
-| Iron | `iron` | `#0a0a0a` | `#f5f5f5` | `#a3a3a3` |
 
 Exploration board: https://claude.ai/artifact/DDCiGJFc1PE1hUk66RJCvj
 
