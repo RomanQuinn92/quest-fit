@@ -223,6 +223,15 @@ nav.tabs button.on span{background:var(--cy);box-shadow:0 0 10px var(--cy)}
 #stats .row b[style*="Chakra"]{color:var(--ink)}
 .welcome{text-align:center}.welcome .coach{margin-left:auto;margin-right:auto}.welcome h1{font-size:clamp(36px,9vw,52px);text-shadow:0 0 22px rgb(var(--o-rgb)/.45)}
 .wlogo{display:block;margin:0 auto 18px;border-radius:22px;box-shadow:0 0 28px rgb(var(--cy-rgb)/.35)}
+select{font:inherit;font-size:16px;color:var(--ink);background:rgb(var(--bg-rgb)/.7);border:1px solid var(--line);border-radius:3px;padding:12px 14px;width:100%}
+select:focus{outline:1px solid var(--cy)}
+.fcode{font-family:'Chakra Petch',sans-serif;font-size:24px;font-weight:700;letter-spacing:.08em;color:var(--cy)}
+.flist{margin-top:10px;border-top:1px solid var(--line)}
+.fhead,.friend summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0}
+.fhead{font-family:'Chakra Petch',sans-serif;font-size:12px;letter-spacing:.06em;color:var(--mut)}
+.friend{border-bottom:1px solid var(--line)}.friend summary{cursor:pointer;list-style:none;min-height:44px}.friend summary::-webkit-details-marker{display:none}
+.fstats{display:grid;grid-template-columns:repeat(5,34px);gap:4px;text-align:center;font-family:'Chakra Petch',sans-serif;flex:none}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) 64px 84px;gap:6px 10px;align-items:center;padding:4px 0 2px}.cmp b{text-align:center;font-family:'Chakra Petch',sans-serif;overflow-wrap:anywhere}.cmp .win{color:var(--cy)}
 .linkish{background:none;border:0;padding:10px 4px;color:var(--cy);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .skins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .skin{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:3px;background:rgb(var(--bg-rgb)/.6);font-family:'Chakra Petch',sans-serif;text-transform:uppercase;letter-spacing:.06em;font-size:13px;text-align:left}
@@ -387,11 +396,11 @@ const keepSess=(j,u)=>saveSess({...(sess||{}),at:j.access_token,rt:j.refresh_tok
 async function token(){
  if(Date.now()>sess.exp-60000){try{keepSess(await sbAuth('token?grant_type=refresh_token',{refresh_token:sess.rt}),sess.u)}catch(e){if(e.status===400||e.status===401){saveSess(null);render()}throw e}}
  return sess.at}
-async function sbRest(method,q,body){const t=await token();const r=await fetch(SB_URL+'/rest/v1/saves'+q,{method,headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:body?JSON.stringify(body):undefined});if(!r.ok)throw {...await r.json().catch(()=>({})),status:r.status};return method==='GET'?r.json():null}
+async function sbRest(method,q,body,table='saves'){const t=await token();const r=await fetch(SB_URL+'/rest/v1/'+table+q,{method,headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:body?JSON.stringify(body):undefined});if(!r.ok)throw {...await r.json().catch(()=>({})),status:r.status};return method==='GET'?r.json():null}
 const pull=async()=>(await sbRest('GET','?select=data,updated_at&user_id=eq.'+sess.uid))[0]||null;
 async function push(){
  if(!sess||S.sample)return;const at=S.updatedAt||Date.now();
- try{await sbRest('POST','?on_conflict=user_id',{user_id:sess.uid,username:sess.u,data:S,updated_at:new Date(at).toISOString()});if(sess){sess.syncedAt=Math.max(sess.syncedAt||0,at);saveSess(sess)}syncErr=false}catch(e){syncErr=true}
+ try{await sbRest('POST','?on_conflict=user_id',{user_id:sess.uid,username:sess.u,data:S,updated_at:new Date(at).toISOString()});if(sess){sess.syncedAt=Math.max(sess.syncedAt||0,at);saveSess(sess)}syncErr=false;publishStats()}catch(e){syncErr=true}
  updAcct()}
 function schedulePush(){if(!sess||S.sample)return;clearTimeout(pushT);pushT=setTimeout(push,1500);updAcct()}
 function adopt(r){S=r.data;if(!S.mealTimes)S.mealTimes={Breakfast:'07:30',Lunch:'12:00',Dinner:'18:00'};S.updatedAt=Date.parse(r.updated_at);writeLocal();sess.syncedAt=S.updatedAt;saveSess(sess)}
@@ -403,14 +412,14 @@ async function syncDown(){
   if(other&&(!dirty()||ru>(S.updatedAt||0))){adopt(r);if($('#over').hidden){const sc=scrollY;render();scrollTo(0,sc)}}
   else if(dirty())push()}
  catch(e){syncErr=true}
- updAcct()}
+ updAcct();publishStats();checkRecovery()}
 function syncText(){if(syncErr)return 'Offline. Will sync when you’re back online.';if(dirty())return 'Syncing…';return 'Synced'}
 function updAcct(){const t=$('#syncTxt');if(t)t.textContent=syncText()}
 function acctCard(){
  if(!sbOn())return '';
  if(!sess)return `<div class="toggle" style="display:block"><div><p class="mut">Save your progress online and pick it up on any phone.</p></div><div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="btn ghost" style="flex:1" data-act="acct" data-v="in">Log in</button><button class="btn" style="flex:1" data-act="acct" data-v="up">Create account</button></div></div>`;
  const note=acctNote;acctNote='';
- return `<div class="toggle" style="display:block"><div><b>Signed in as <span style="color:var(--cy)">${esc(sess.u)}</span></b><p class="mut"><span id="syncTxt" aria-live="polite">${syncText()}</span></p>${note?`<p style="margin-top:6px;color:var(--cy)" role="status">${note}</p>`:''}</div><div class="row" style="margin-top:12px;flex-wrap:nowrap;gap:8px"><button class="btn ghost" style="flex:1" data-act="pw">Change password</button><button class="btn ghost" style="flex:1" data-act="logout">${logoutWarn?'Log out anyway':'Log out'}</button></div>${logoutWarn?'<p style="margin-top:8px;color:var(--o)">Some changes haven’t reached your account yet, and logging out removes this phone’s copy. Connect to the internet first, or tap again to log out anyway.</p>':''}</div>`}
+ return `<div class="toggle" style="display:block"><div><b>Signed in as <span style="color:var(--cy)">${esc(sess.u)}</span></b><p class="mut"><span id="syncTxt" aria-live="polite">${syncText()}</span></p>${note?`<p style="margin-top:6px;color:var(--cy)" role="status">${note}</p>`:''}</div><div class="row" style="margin-top:12px;flex-wrap:nowrap;gap:8px"><button class="btn ghost" style="flex:1" data-act="pw">Change password</button><button class="btn ghost" style="flex:1" data-act="logout">${logoutWarn?'Log out anyway':'Log out'}</button></div>${logoutWarn?'<p style="margin-top:8px;color:var(--o)">Some changes haven’t reached your account yet, and logging out removes this phone’s copy. Connect to the internet first, or tap again to log out anyway.</p>':''}</div><div class="toggle"><div><b>Recovery question</b><p class="mut">${sess.rq===false?'Not set. Add one so you can reset a forgotten password.':sess.rq?'Set. Lets you reset a forgotten password.':'Lets you reset a forgotten password.'}</p></div><button class="btn ${sess.rq===false?'':'ghost'}" data-act="rq">${sess.rq===false?'Set up':'Change'}</button></div>`}
 let gate=false,acctNote='';
 function openPw(){
  $('#over').hidden=false;
@@ -441,23 +450,23 @@ function openWelcome(){
  gate=true;conflict=null;const local=!S.sample&&!!S.profile;
  $('#over').hidden=false;
  $('#over').innerHTML=`<div class="wrap welcome" style="padding-top:max(48px,10vh)"><img src="icons/icon-192.png" alt="" width="96" height="96" class="wlogo"><h1>Quest Fit</h1>
- <p class="coach" style="margin-top:10px">${local?`Welcome back, ${esc(S.profile.name)}. Create an account to keep your progress safe and use it on any phone.`:'Turn your health into a character sheet. Short workouts, simple meals, real quests. No judgement, ever.'}</p>
+ ${pendingFriend()?'<p class="card" style="color:var(--cy);margin-top:14px">A friend invited you. Create an account or log in to add them.</p>':''}<p class="coach" style="margin-top:10px">${local?`Welcome back, ${esc(S.profile.name)}. Create an account to keep your progress safe and use it on any phone.`:'Turn your health into a character sheet. Short workouts, simple meals, real quests. No judgement, ever.'}</p>
  <div style="display:flex;flex-direction:column;gap:10px;margin-top:28px"><button class="btn wide" data-act="acct" data-v="up">Create account</button><button class="btn ghost wide" data-act="acct" data-v="in">Log in</button></div>
  <p class="mut" style="margin-top:18px;text-align:center"><button type="button" class="linkish" data-act="gateskip">${local?'Not now':'Just looking'}</button></p>
  ${local?'':'<p class="mut" style="text-align:center;font-size:14px">Peek at sample data first. You can make an account any time in Settings.</p>'}</div>`;
  scrollTo(0,0)}
-function openAcct(m){
+function openAcct(m,preU,note){
  acctMode=m;conflict=null;const up=m==='up';
  $('#over').hidden=false;
  $('#over').innerHTML=`<div class="wrap" style="padding-top:28px"><h1>${up?'Create account':'Log in'}</h1><p class="coach" style="margin-top:10px">${up?'Pick a username and password. No email or phone number needed.':'Welcome back. Your progress is waiting.'}</p>
- <form id="acctForm" novalidate><label class="q" for="aU" style="display:block">Username</label><input id="aU" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" required>
+ <form id="acctForm" novalidate><label class="q" for="aU" style="display:block">Username</label><input id="aU" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" value="${esc(preU||'')}" required>
  ${up?'<p class="mut" style="margin-top:6px;font-size:14px">3 to 20 letters, numbers or underscores.</p>':''}
  <label class="q" for="aP" style="display:block">Password</label><input id="aP" type="password" autocomplete="${up?'new-password':'current-password'}" required>
- ${up?'<label class="q" for="aP2" style="display:block">Confirm password</label><input id="aP2" type="password" autocomplete="new-password" required><p class="mut" style="margin-top:6px;font-size:14px">At least 8 characters. There’s no email, so a forgotten password can’t be reset. Use a password manager or write it down.</p>':''}
- <p id="acctErr" role="alert" style="margin-top:12px;color:var(--o);min-height:1.5em"></p>
+ ${up?'<label class="q" for="aP2" style="display:block">Confirm password</label><input id="aP2" type="password" autocomplete="new-password" required><p class="mut" style="margin-top:6px;font-size:14px">At least 8 characters.</p>'+rqFields():'<p style="text-align:right;margin-top:4px"><button type="button" class="linkish" data-act="forgot">Forgot password?</button></p>'}
+ ${note?`<p role="status" style="margin-top:12px;color:var(--cy)">${esc(note)}</p>`:''}<p id="acctErr" role="alert" style="margin-top:12px;color:var(--o);min-height:1.5em"></p>
  <div class="row" style="margin-top:16px;flex-wrap:nowrap"><button type="button" class="btn ghost" data-act="acctx">Cancel</button><button class="btn" style="flex:1" id="acctGo">${up?'Create account':'Log in'}</button></div></form>
  <p class="mut" style="margin-top:20px;text-align:center">${up?'Already have an account?':'New here?'} <button type="button" class="linkish" data-act="acct" data-v="${up?'in':'up'}">${up?'Log in':'Create an account'}</button></p></div>`;
- scrollTo(0,0);setTimeout(()=>{const u=$('#aU');if(u)u.focus()},50)}
+ scrollTo(0,0);setTimeout(()=>{const u=$(preU?'#aP':'#aU');if(u)u.focus()},50)}
 function authMsg(e){
  if(e instanceof TypeError)return 'Can’t reach the server. Check your connection and try again.';
  const c=e.error_code||e.code||'';
@@ -473,19 +482,21 @@ async function acctSubmit(){
  if(up&&p.length<8){err.textContent='Passwords need at least 8 characters.';return}
  if(up&&p!==$('#aP2').value){err.textContent='The passwords don’t match.';return}
  if(!p){err.textContent='Enter your password.';return}
+ if(up&&$('#rqA').value.trim().length<2){err.textContent='Add an answer to your recovery question.';return}
  acctBusy=true;go.disabled=true;go.textContent=up?'Creating…':'Logging in…';err.textContent='';
  try{
   const j=await sbAuth(up?'signup':'token?grant_type=password',{email:u+'@'+SB_DOMAIN,password:p,...(up?{data:{username:u}}:{})});
   if(!j.access_token)throw {msg:'no session'};
   keepSess(j,u);sess.syncedAt=0;saveSess(sess);logoutWarn=false;gate=false;
-  if(up){if(!S.sample)await push();acctDone(S.sample?'Account created. Now let’s build your plan.':'Account created. Your progress is saved to it.');if(S.sample&&window.qfSetup)window.qfSetup();return}
+  if(up){try{await rpc('set_recovery',{p_question:$('#rqQ').value,p_answer:$('#rqA').value});sess.rq=true}catch(e){sess.rq=false}saveSess(sess);
+   if(!S.sample)await push();acctDone(S.sample?'Account created. Now let’s build your plan.':'Account created. Your progress is saved to it.',true);const go=S.sample&&window.qfSetup?window.qfSetup:null;if(!(await checkPendingFriend(go))&&go)go();return}
   const r=await pull();
   if(!r){if(!S.sample)await push();acctDone('Logged in.');return}
   if(S.sample||!S.profile){adopt(r);acctDone('Welcome back, '+(S.profile?.name||u)+'.');return}
   conflict=r;showConflict()}
  catch(e){err.textContent=authMsg(e);if(go){go.disabled=false;go.textContent=up?'Create account':'Log in'}}
  finally{acctBusy=false}}
-function acctDone(msg){$('#over').hidden=true;tab='today';render();updAcct();say(msg)}
+function acctDone(msg,quiet){$('#over').hidden=true;tab='today';render();updAcct();say(msg);if(!quiet)setTimeout(async()=>{publishStats();if(!(await checkPendingFriend(null)))checkRecovery()},0)}
 function showConflict(){
  const when=new Date(conflict.updated_at).toLocaleDateString(undefined,{month:'short',day:'numeric'});
  $('#over').innerHTML=`<div class="wrap" style="padding-top:28px"><h1>Two versions</h1><p class="coach" style="margin-top:10px">This phone has a plan for ${esc(S.profile.name)}, and your account has progress saved on ${when}${conflict.data?.profile?.name?' for '+esc(conflict.data.profile.name):''}. Which one do you want to keep?</p>
@@ -494,7 +505,7 @@ function showConflict(){
  scrollTo(0,0)}
 async function logout(){
  if(dirty()&&!logoutWarn){clearTimeout(pushT);await push();if(dirty()){logoutWarn=true;render();return}}
- const t=sess&&sess.at;saveSess(null);logoutWarn=false;syncErr=false;
+ const t=sess&&sess.at;saveSess(null);logoutWarn=false;syncErr=false;fr={code:null,list:null,loaded:0,msg:'',rm:null};rqNudged=false;
  if(t)fetch(SB_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t}}).catch(()=>{});
  try{localStorage.removeItem(KEY)}catch(e){}
  S=sample();tab='today';render();openWelcome()}
@@ -513,7 +524,125 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{if(e.target.id==='acctForm'){e.preventDefault();acctSubmit()}if(e.target.id==='pwForm'){e.preventDefault();pwSubmit()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncDown()});
 addEventListener('online',()=>{syncErr=false;dirty()?push():syncDown()});
-if(sess)setTimeout(syncDown,0);
+// ---- Recovery question + friends (stats only) ----
+const RQS=['What was the name of your first pet?','What city were you born in?','What was the make of your first car?','What street did you grow up on?','What was your childhood nickname?','What is the name of your favorite teacher?','What is your favorite movie?'];
+const STATS=[['con','Constitution'],['str','Strength'],['agi','Agility'],['sta','Stamina'],['wis','Wisdom']];
+let fr={code:null,list:null,loaded:0,msg:'',rm:null},friendThen=null,rqNudged=false;
+async function rpc(fn,args,auth=true){const h={apikey:SB_KEY,'Content-Type':'application/json'};if(auth)h.Authorization='Bearer '+await token();
+ const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args||{})});const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){j=t}
+ if(!r.ok)throw {...(j&&typeof j==='object'?j:{}),status:r.status};return j}
+const rqFields=(cur)=>`<label class="q" for="rqQ" style="display:block">Recovery question</label><select id="rqQ">${RQS.map(q=>`<option ${q===cur?'selected':''}>${esc(q)}</option>`).join('')}</select>
+ <label class="q" for="rqA" style="display:block">Answer</label><input id="rqA" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" required>
+ <p class="mut" style="margin-top:6px;font-size:14px">If you forget your password, answering this lets you set a new one. Capital letters and extra spaces don’t matter.</p>`;
+function myStats(){try{const st=strScore(),f=foodSmarts();return {con:conScore(),str:st?st.v:null,agi:agiScore(),sta:staScore(),wis:f?f.v:null}}catch(e){return {}}}
+async function publishStats(){
+ if(!sess||S.sample||!S.profile)return;const st=myStats(),k=JSON.stringify(st);if(sess.pub===k)return;
+ try{await sbRest('POST','?on_conflict=user_id',{user_id:sess.uid,username:sess.u,stats:st,updated_at:new Date().toISOString()},'stats');sess.pub=k;saveSess(sess)}catch(e){}}
+async function checkRecovery(){if(!sess||sess.rq===true)return;try{sess.rq=!!(await rpc('has_recovery'));saveSess(sess)}catch(e){return}
+ if(!sess.rq&&!rqNudged&&$('#over').hidden){rqNudged=true;openRq(true)}}
+function openRq(nudge){
+ $('#over').hidden=false;
+ $('#over').innerHTML=`<div class="wrap" style="padding-top:28px"><h1>${nudge?'Protect your account':'Recovery question'}</h1><p class="coach" style="margin-top:10px">${nudge?'Add a recovery question so you can reset your password if you ever forget it.':'Pick a question only you can answer.'}</p>
+ <form id="rqForm" novalidate>${rqFields()}<p id="rqErr" role="alert" style="margin-top:12px;color:var(--o);min-height:1.5em"></p>
+ <div class="row" style="margin-top:16px;flex-wrap:nowrap"><button type="button" class="btn ghost" data-act="rqx">${nudge?'Later':'Cancel'}</button><button class="btn" style="flex:1" id="rqGo">Save</button></div></form></div>`;
+ scrollTo(0,0)}
+async function rqSubmit(){
+ const err=$('#rqErr'),go=$('#rqGo'),q=$('#rqQ').value,a=$('#rqA').value;
+ if(a.trim().length<2){err.textContent='Answers need at least 2 characters.';return}
+ go.disabled=true;go.textContent='Saving…';
+ try{await rpc('set_recovery',{p_question:q,p_answer:a});sess.rq=true;saveSess(sess);acctNote='Recovery question saved.';$('#over').hidden=true;if(tab==='settings'){render();scrollTo(0,0)}}
+ catch(e){err.textContent=authMsg(e);go.disabled=false;go.textContent='Save'}}
+let fg={u:'',q:null};
+function openForgot(u){
+ fg={u:(u||'').trim().toLowerCase(),q:null};$('#over').hidden=false;
+ $('#over').innerHTML=`<div class="wrap" style="padding-top:28px"><h1>Reset password</h1><p class="coach" style="margin-top:10px">Answer your recovery question to set a new password.</p>
+ <form id="fgForm" novalidate><label class="q" for="fgU" style="display:block">Username</label><input id="fgU" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" value="${esc(fg.u)}" required>
+ <div id="fgStep2"></div><p id="fgErr" role="alert" style="margin-top:12px;color:var(--o);min-height:1.5em"></p>
+ <div class="row" style="margin-top:16px;flex-wrap:nowrap"><button type="button" class="btn ghost" data-act="acct" data-v="in">Back</button><button class="btn" style="flex:1" id="fgGo">Next</button></div></form></div>`;
+ scrollTo(0,0);setTimeout(()=>{const x=$('#fgU');if(x&&!fg.u)x.focus()},50)}
+async function fgSubmit(){
+ if(acctBusy)return;const err=$('#fgErr'),go=$('#fgGo');err.textContent='';
+ const u=$('#fgU').value.trim().toLowerCase();
+ if(!/^[a-z0-9_]{3,20}$/.test(u)){err.textContent='Enter your username.';return}
+ acctBusy=true;go.disabled=true;
+ try{
+  if(!fg.q||fg.u!==u){fg.u=u;fg.q=await rpc('recovery_question',{p_username:u},false);
+   if(!fg.q){err.textContent='This account has no recovery question, so its password can’t be reset here.';return}
+   $('#fgStep2').innerHTML=`<p class="q">${esc(fg.q)}</p><label class="q" for="fgA" style="display:block;margin-top:4px">Your answer</label><input id="fgA" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" required>
+    <label class="q" for="fgN" style="display:block">New password</label><input id="fgN" type="password" autocomplete="new-password" required>
+    <label class="q" for="fgN2" style="display:block">Confirm new password</label><input id="fgN2" type="password" autocomplete="new-password" required><p class="mut" style="margin-top:6px;font-size:14px">At least 8 characters.</p>`;
+   go.textContent='Reset password';$('#fgA').focus();return}
+  const a=$('#fgA').value,n=$('#fgN').value;
+  if(!a.trim()){err.textContent='Enter your answer.';return}
+  if(n.length<8){err.textContent='New passwords need at least 8 characters.';return}
+  if(n!==$('#fgN2').value){err.textContent='The new passwords don’t match.';return}
+  const r=await rpc('reset_password',{p_username:u,p_answer:a,p_new:n},false);
+  if(r==='ok'){openAcct('in',u,'Password reset. Log in with your new password.');return}
+  err.textContent={wrong:'That answer doesn’t match. Check the spelling and try again.',locked:'Too many wrong answers. Try again in an hour.',weak:'New passwords need at least 8 characters.',none:'This account has no recovery question, so its password can’t be reset here.'}[r]||'Something went wrong. Try again.'}
+ catch(e){err.textContent=authMsg(e)}
+ finally{acctBusy=false;go.disabled=false}}
+async function loadFriends(force){
+ if(!sess||!sbOn())return;if(!force&&Date.now()-fr.loaded<30000)return;fr.loaded=Date.now();
+ try{const [c,l]=await Promise.all([rpc('my_friend_code'),rpc('my_friends')]);fr.code=c;fr.list=l||[]}catch(e){fr.loaded=0;return}
+ if(tab==='settings'&&$('#over').hidden){const sc=scrollY;render();scrollTo(0,sc)}}
+const sv=v=>v==null?'–':v;
+function friendsCard(){
+ if(!sbOn())return '';
+ if(!sess)return `<div class="card"><h3>Friends</h3><p class="mut">Create an account to add friends and compare stats.</p></div>`;
+ setTimeout(()=>loadFriends(false),0);
+ const me=S.sample||!S.profile?{}:myStats(),msg=fr.msg;fr.msg='';
+ const rows=(fr.list||[]).map(f=>{const s=f.stats||{};return `<details class="friend"><summary><b>${esc(f.username)}</b><span class="fstats">${STATS.map(([k])=>`<span title="${k}">${sv(s[k])}</span>`).join('')}</span></summary>
+  <div class="cmp"><span></span><b>You</b><b>${esc(f.username)}</b>${STATS.map(([k,l])=>{const a=me[k],b=s[k],win=a!=null&&b!=null&&a!==b?(a>b?'a':'b'):'';return `<span>${l}</span><b class="${win==='a'?'win':''}">${sv(a)}</b><b class="${win==='b'?'win':''}">${sv(b)}</b>`}).join('')}</div>
+  <p class="mut" style="font-size:13px;margin-top:8px">${f.updated_at?'Their stats updated '+new Date(f.updated_at).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'.':'No stats yet.'}</p>
+  <button class="btn ghost" style="margin-top:8px" data-act="funfriend" data-v="${f.friend_id}">${fr.rm===f.friend_id?'Tap again to remove':'Remove friend'}</button></details>`}).join('');
+ return `<div class="card"><h3>Friends</h3><p class="mut">Compare Constitution, Strength, Agility, Stamina and Wisdom. Friends never see your meals, workouts or weight.</p>
+ <div class="toggle" style="display:block"><b>Your friend code</b><div class="row sp" style="margin-top:8px"><span class="fcode">${fr.code?esc(fr.code):'…'}</span><button class="btn" data-act="finvite" ${fr.code?'':'disabled'}>Invite a friend</button></div></div>
+ <form id="fAdd" style="margin-top:14px"><label class="q" for="fCode" style="display:block;margin-top:0">Add a friend by code</label><div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="fCode" placeholder="QF-XXXXXX" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" style="flex:1"><button class="btn ghost">Add</button></div></form>
+ <p id="fMsg" role="status" style="margin-top:8px;color:var(--cy);min-height:1.2em">${esc(msg)}</p>
+ ${fr.list==null?'<p class="mut">Loading friends…</p>':fr.list.length?`<div class="flist"><div class="fhead"><span>Friend</span><span class="fstats">${STATS.map(([k])=>`<span>${k.toUpperCase()}</span>`).join('')}</span></div>${rows}</div>`:'<p class="mut">No friends yet. Send your code to someone to get started.</p>'}</div>`}
+function setFMsg(m){fr.msg=m;const el=$('#fMsg');if(el){el.textContent=m;fr.msg=''}}
+async function invite(){
+ if(!fr.code)return;const url=location.origin+location.pathname+'?friend='+encodeURIComponent(fr.code);
+ const text=`Add me on Quest Fit so we can compare stats. My friend code is ${fr.code}.`;
+ if(navigator.share){try{await navigator.share({title:'Quest Fit',text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
+ try{await navigator.clipboard.writeText(text+' '+url);setFMsg('Invite link copied. Paste it in a message to your friend.')}catch(e){setFMsg('Share this link: '+url)}}
+function openFriendConfirm(code,name){
+ $('#over').hidden=false;
+ $('#over').innerHTML=`<div class="wrap" style="padding-top:28px"><h1>Add a friend</h1><p class="coach" style="margin-top:10px">Add <b style="color:var(--cy)">${esc(name)}</b> as a friend?</p>
+ <div class="card"><p>You’ll both see each other’s stats: Constitution, Strength, Agility, Stamina and Wisdom.</p><p class="mut" style="margin-top:6px">Not meals, workouts or weight.</p></div>
+ <p id="fcErr" role="alert" style="margin-top:12px;color:var(--o);min-height:1.5em"></p>
+ <div class="row" style="margin-top:8px;flex-wrap:nowrap"><button class="btn ghost" data-act="fcx">Not now</button><button class="btn" style="flex:1" data-act="fcok" data-v="${esc(code)}">Add friend</button></div></div>`;
+ scrollTo(0,0)}
+function afterFriend(){const t=friendThen;friendThen=null;$('#over').hidden=true;if(t)t();else{tab='settings';render();scrollTo(0,0)}}
+async function tryAddCode(code){
+ code=(code||'').trim().toUpperCase();if(!code)return;if(!/^QF-/.test(code))code='QF-'+code.replace(/^QF/,'');
+ try{const name=await rpc('preview_friend',{p_code:code});if(!name){setFMsg('No one has that code. Check it and try again.');return false}
+  if(fr.code&&code===fr.code){setFMsg('That’s your own code.');return false}openFriendConfirm(code,name);return true}
+ catch(e){setFMsg(authMsg(e));return false}}
+const PENDING='qf-friend';
+(()=>{const c=new URLSearchParams(location.search).get('friend');if(c){try{localStorage.setItem(PENDING,c)}catch(e){}history.replaceState(null,'',location.pathname)}})();
+const pendingFriend=()=>{try{return localStorage.getItem(PENDING)}catch(e){return null}};
+async function checkPendingFriend(then){
+ const c=pendingFriend();if(!c||!sess)return false;try{localStorage.removeItem(PENDING)}catch(e){}
+ friendThen=then||null;const ok=await tryAddCode(c);if(!ok)friendThen=null;return ok}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v;
+ if(a==='rq'&&sess)openRq(false);
+ if(a==='rqx'){$('#over').hidden=true}
+ if(a==='forgot')openForgot($('#aU')?.value);
+ if(a==='finvite')invite();
+ if(a==='fcx')afterFriend();
+ if(a==='fcok'){b.disabled=true;try{const n=await rpc('add_friend',{p_code:v});fr.msg=`You and ${n} are now friends.`;fr.loaded=0;await loadFriends(true);afterFriend()}
+  catch(err){b.disabled=false;const m=(err.message||'');$('#fcErr').textContent=/own_code/.test(m)?'That’s your own code.':/code_not_found/.test(m)?'That code doesn’t work anymore. Ask your friend for a new one.':authMsg(err)}}
+ if(a==='funfriend'){if(fr.rm!==v){fr.rm=v;b.textContent='Tap again to remove';return}fr.rm=null;try{await rpc('remove_friend',{p_friend:v});fr.msg='Friend removed.';await loadFriends(true)}catch(err){setFMsg(authMsg(err))}}
+});
+document.addEventListener('submit',e=>{
+ if(e.target.id==='rqForm'){e.preventDefault();rqSubmit()}
+ if(e.target.id==='fgForm'){e.preventDefault();fgSubmit()}
+ if(e.target.id==='fAdd'){e.preventDefault();tryAddCode($('#fCode').value)}
+});
+
+if(sess)setTimeout(()=>{syncDown();checkPendingFriend(S.sample&&window.qfSetup?window.qfSetup:null)},0);
 
 function say(t){if(!S.voice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.02;speechSynthesis.speak(u)}catch(e){}}
 
@@ -795,7 +924,7 @@ function vMeals(){
  <details class="card"><summary style="cursor:pointer"><b>My meal times</b> <span class="mut">for reminders</span></summary><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px">${['Breakfast','Lunch','Dinner'].map(k=>`<label class="mut" style="font-size:13px">${k}<input type="time" data-mt="${k}" value="${S.mealTimes[k]}"></label>`).join('')}</div><p class="mut" style="margin-top:8px;font-size:13px">At each meal time, the Today screen asks if you\u2019re ready to log. Phone notifications come once the app is hosted on GitHub.</p></details>
  <p class="mut" style="margin-top:12px">Plate sections follow USDA MyPlate. Stars are a rough guide, not a judgement.</p></div>`;
 }
-let cKind='walk',rDist='mile',confirmClear=false,showBackup=false,restoreMsg='';
+let cKind='walk',rDist='mile',confirmClear=false;
 const encode=()=>'SC1.'+btoa(unescape(encodeURIComponent(JSON.stringify(S))));
 const decode=c=>{const t=c.trim().replace(/^SC1\./,'').replace(/\s+/g,'');const o=JSON.parse(decodeURIComponent(escape(atob(t))));if(!o||!o.profile)throw 0;return o};
 function vProgress(){
@@ -828,8 +957,8 @@ function vSettings(){
  ${showW()?gearCard():''}
  <div class="card"><h3>Workouts and coach</h3>${sw('voice','Coach voice','Spoken cues during workouts')}${sw('reps','Track reps','Count reps between sets (optional)')}</div>
  <div class="card"><h3>Your plan</h3><div class="toggle"><div><b>${esc(p.name)}’s plan</b><p class="mut">${goalsText(p)} · ${p.days} days a week${showW()?' · '+types().map(k=>({cal:'bodyweight',weights:'weights',cardio:'cardio'})[k]).join(', '):''}${p.life?' · '+({sedentary:'sedentary',active:'active',very:'very active'}[p.life])+' now':''}</p></div><button class="btn ghost" data-act="setup">Redo setup</button></div></div>
- <div class="card"><h3>Your data</h3><div class="toggle" style="display:block"><div class="row sp"><div><b>Backup code</b><p class="mut">Copy it and email it to yourself. Paste it back here to restore everything.</p></div><button class="btn ghost" data-act="backup">${showBackup?'Hide':'Show code'}</button></div>${showBackup?`<textarea id="bkOut" readonly rows="4" style="width:100%;margin-top:10px;font:13px/1.4 ui-monospace,monospace;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink);overflow-wrap:anywhere">${encode()}</textarea><button class="btn wide" style="margin-top:8px" data-act="copy">Copy code</button><label class="q" for="bkIn" style="display:block">Restore from a code</label><textarea id="bkIn" rows="3" placeholder="Paste your SC1. code here" style="width:100%;font:13px/1.4 ui-monospace,monospace;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink)"></textarea><button class="btn ghost wide" style="margin-top:8px" data-act="restore">Restore</button><p class="mut" style="margin-top:6px">${esc(restoreMsg)}</p>`:''}</div>
- <div class="toggle"><div><b>Clear all data</b><p class="mut">${confirmClear?'This cannot be undone. Are you sure?':'Start completely fresh'}</p></div>${confirmClear?`<div class="row"><button class="btn ghost" data-act="noclear">Keep</button><button class="btn" data-act="clear">Clear</button></div>`:`<button class="btn ghost" data-act="askclear">Clear</button>`}</div></div></div>`;
+ ${friendsCard()}
+ <div class="card"><h3>Your data</h3> <div class="toggle"><div><b>Clear all data</b><p class="mut">${confirmClear?'This cannot be undone. Are you sure?':'Start completely fresh'}</p></div>${confirmClear?`<div class="row"><button class="btn ghost" data-act="noclear">Keep</button><button class="btn" data-act="clear">Clear</button></div>`:`<button class="btn ghost" data-act="askclear">Clear</button>`}</div></div></div>`;
 }
 function gearCard(){const g=gearOf(S.profile);return `<div class="card"><h3>Equipment</h3><p class="mut">What you can use for workouts. Your plan adjusts to match.</p><div class="chips" style="margin-top:12px">${Object.entries(GEARS).map(([k,l])=>`<button type="button" class="chip ${g.includes(k)?'on':''}" data-act="gear" data-v="${k}" aria-pressed="${g.includes(k)}">${l}</button>`).join('')}</div></div>`}
 let chartRO=null;
@@ -895,7 +1024,7 @@ function rSetup(){
  const ST=steps();if(oi>=ST.length)oi=ST.length-1;const s=ST[oi],chip=(f,v,l)=>`<button type="button" class="chip ${String(getP(O,f))===String(v)?'on':''}" data-act="o" data-f="${f}" data-v="${v}">${l||v}</button>`;
  const inp=(f,ph,lab,num)=>`<div><label class="q" for="i-${f}" style="display:block">${lab}</label><input id="i-${f}" data-f="${f}" ${num?'type="number" inputmode="decimal"':'inputmode="numeric"'} placeholder="${ph}" value="${esc(getP(O,f))}"></div>`;
  let h='';
- if(s==='name')h=`<h1>Hey, I’m your coach.</h1><p class="coach" style="margin-top:10px">I’ll be your guide and your quest giver. A few quick questions and I’ll build your plan. No judgement, ever.</p><label class="q" for="oName" style="display:block">What should I call you?</label><input id="oName" data-f="name" value="${esc(O.name)}" autocomplete="given-name">${S.sample&&sbOn()&&!sess?'<p class="mut" style="margin-top:16px">Already have an account? <button type="button" class="linkish" data-act="acct" data-v="in">Log in</button></p>':''}${S.sample?'<p class="mut" style="margin-top:8px;font-size:14px">Have a backup code instead? Tap “Just looking,” then go to Settings, Backup code to restore.</p>':''}`;
+ if(s==='name')h=`<h1>Hey, I’m your coach.</h1><p class="coach" style="margin-top:10px">I’ll be your guide and your quest giver. A few quick questions and I’ll build your plan. No judgement, ever.</p><label class="q" for="oName" style="display:block">What should I call you?</label><input id="oName" data-f="name" value="${esc(O.name)}" autocomplete="given-name">${S.sample&&sbOn()&&!sess?'<p class="mut" style="margin-top:16px">Already have an account? <button type="button" class="linkish" data-act="acct" data-v="in">Log in</button></p>':''}`;
  if(s==='basics')h=`<h1>The basics</h1><p class="q">Sex</p><div class="chips">${chip('sex','Male')}${chip('sex','Female')}${chip('sex','Prefer not to say')}</div><div class="wrow"><div><p class="q">Age</p>${wheelH('age',AGES,O.age)}</div><div><p class="q">Height</p><div class="two">${wheelH('hFt',FT,O.hFt)}${wheelH('hIn',INS,O.hIn)}</div></div></div>${inp('weight','lb','Current weight',1)}`;
  if(s==='activity')h=`<h1>Your days</h1><p class="q">Right now, my days are mostly…</p><p id="actNow" style="font-family:'Chakra Petch',sans-serif;font-size:24px;font-weight:700;color:var(--cy);margin:8px 0 14px">${ACT[O.life]}</p><input type="range" class="act" min="0" max="4" step="1" data-f="life" value="${O.life}" aria-label="Activity level" aria-valuetext="${ACT[O.life]}"><div class="actl">${ACT.map((a,i)=>`<span class="${+O.life===i?'on':''}">${a}</span>`).join('')}</div>`;
  if(s==='interest')h=`<h1>How can I help?</h1><p class="q">I’m interested in…</p><div class="chips">${chip('focus','workouts','Working out')}${chip('focus','diet','Eating better')}${chip('focus','both','Both')}</div>${O.focus!=='workouts'?`<p class="q">How many meals do you usually eat a day?</p><div class="chips">${chip('mpd',2,'2')}${chip('mpd',3,'3')}${chip('mpd',4,'4 or more')}</div><p class="mut" style="margin-top:6px;font-size:14px">This sets your meal reminders. Snacks can always be added.</p>`:''}`;
@@ -1058,9 +1187,9 @@ document.addEventListener('click',e=>{
  if(a==='rateplate'){const it=plateItems();if(!it.length){$('#mealErr').textContent='Add something to your plate first.';return}if(!mealFull){$('#mealErr').textContent='Pick how full you feel.';return}const st=scorePlate(mealFull),note=plateNote(st,youStars,mealFull);lastMeal={date:today(),kind:mealKind||guessKind(),text:it.map(x=>x.n).join(', '),full:mealFull,stars:st,you:youStars||null,note,plate:JSON.parse(JSON.stringify(plate))};S.meals.push(lastMeal);save();plate={produce:[],protein:[],grain:[],dairy:[],extra:[],drink:[]};youStars=0;mealFull='';pSec='produce';mealKind=null;render();say(note)}
  if(a==='sw'){S[v]=!S[v];save();render()}
  if(a==='skin'){S.skin=v;save();render()}
- if(a==='backup'){showBackup=!showBackup;restoreMsg='';render()}
- if(a==='copy'){const t=$('#bkOut');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>{b.textContent='Copied. Now paste it into an email to yourself.'}).catch(()=>{b.textContent='Code selected. Copy it from the box above.'})}
- if(a==='restore'){try{S=decode($('#bkIn').value);save();restoreMsg='Restored. Welcome back, '+S.profile.name+'.';render()}catch(err){restoreMsg='That code didn\u2019t work. Check you copied all of it.';render()}}
+
+
+
  if(a==='seestats'){S.seenStats=true;save();tab='progress';render();scrollTo(0,0)}
  if(a==='ck'||a==='rd'){if(a==='ck')cKind=v;else rDist=v;render();const d=$('.staD');if(d)d.open=true}
  if(a==='askclear'){confirmClear=true;render()}
