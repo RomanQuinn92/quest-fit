@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08090c">
-<script>try{var k=JSON.parse(localStorage.getItem('steady-coach-v1')).skin;if(k)document.documentElement.dataset.skin=k}catch(e){}</script>
+<script>try{var k=localStorage.getItem('questfit-session')?JSON.parse(localStorage.getItem('steady-coach-v1')).skin:'iron';if(k)document.documentElement.dataset.skin=k}catch(e){}</script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-180.png?v=2">
 <title>Quest Fit</title>
@@ -165,10 +165,13 @@ input.act::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:
 .ib{width:40px;height:40px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--ink);font-size:16px;flex:none}
 .ib:disabled{opacity:.3}
 @media(max-width:420px){.wrow{grid-template-columns:minmax(0,1fr)}.ib{width:36px;height:36px}}
-/* QUEST FIT SKINS: night-city palettes picked in Settings (data-skin on <html>). --o = lead neon (actions, progress), --cy = system neon (chrome, selection). Default: Acid Volt */
+/* QUEST FIT SKINS, picked in Settings (data-skin on <html>). --o = lead color (actions, progress), --cy = system color (chrome, selection). Default: Sprint (volt). The login screens always use Iron. */
 :root,:root[data-theme=light],:root[data-theme=dark],:root[data-skin=volt]{color-scheme:dark;--bg:#08090c;--bg-rgb:8 9 12;--ink:#eef2e6;--mut:#9aa192;--o:#c6ff3d;--o-rgb:198 255 61;--od:#d6ff6e;--o2:#f0ff8a;--g:#0a8f9d;--soft:#11141a;--line:#232832;--cy:#a57bff;--cy-rgb:165 123 255;--oink:#0b0f02;--cyink:#0e0620;--b1:#14102a;--b2:#0d1408}
 :root[data-skin=ember]{color-scheme:dark;--bg:#0b0810;--bg-rgb:11 8 16;--ink:#f4ece6;--mut:#a6969f;--o:#ff7a1a;--o-rgb:255 122 26;--od:#ff9142;--o2:#ffb36b;--g:#0a8f9d;--soft:#16111c;--line:#2a2233;--cy:#c084fc;--cy-rgb:192 132 252;--oink:#140700;--cyink:#1a0b2b;--b1:#2a0f1a;--b2:#140d24}
 :root[data-skin=teal]{color-scheme:dark;--bg:#050d0f;--bg-rgb:5 13 15;--ink:#e4f4f1;--mut:#8aa4a0;--o:#19f5c1;--o-rgb:25 245 193;--od:#52ffd6;--o2:#9bffe6;--g:#0a8f9d;--soft:#0b181b;--line:#18302f;--cy:#ffb627;--cy-rgb:255 182 39;--oink:#02130f;--cyink:#1a1000;--b1:#062024;--b2:#1a1406}
+:root[data-skin=iron]{color-scheme:dark;--bg:#0a0a0a;--bg-rgb:10 10 10;--ink:#f2f2f2;--mut:#9c9c9c;--o:#f5f5f5;--o-rgb:245 245 245;--od:#ffffff;--o2:#d9d9d9;--g:#bdbdbd;--soft:#151515;--line:#2b2b2b;--cy:#a3a3a3;--cy-rgb:163 163 163;--oink:#0a0a0a;--cyink:#0a0a0a;--b1:#181818;--b2:#101010}
+:root[data-skin=iron] .wlogo{filter:grayscale(1)}
+:root[data-skin=iron] .card{background:linear-gradient(180deg,rgba(28,28,28,.92),rgba(18,18,18,.92))}
 :root[data-skin=neon]{color-scheme:dark;--bg:#07090f;--bg-rgb:7 9 15;--ink:#e7efff;--mut:#8a98b0;--o:#ff2a6d;--o-rgb:255 42 109;--od:#ff4f88;--o2:#ff7aa8;--g:#0a8f9d;--soft:#0e1422;--line:#1d283b;--cy:#29e7ff;--cy-rgb:41 231 255;--oink:#16000a;--cyink:#03141a;--b1:#1b0a2c;--b2:#0a1a2c}
 body{background:var(--bg) radial-gradient(1200px 600px at 80% -10%,rgb(var(--o-rgb)/.14),transparent 60%),radial-gradient(900px 500px at -10% 20%,rgb(var(--cy-rgb)/.10),transparent 60%);background-attachment:fixed}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background-image:linear-gradient(rgb(var(--cy-rgb)/.05) 1px,transparent 1px),linear-gradient(90deg,rgb(var(--cy-rgb)/.05) 1px,transparent 1px);background-size:36px 36px;mask-image:linear-gradient(#000,transparent 70%)}
@@ -273,6 +276,7 @@ select:focus{outline:1px solid var(--cy)}
 .swapopt span{font-size:13px}.swapopt:hover b,.swapopt:focus-visible b{color:var(--cy)}
 .linkish{background:none;border:0;padding:10px 4px;color:var(--cy);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .skins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.skins .skin:last-child:nth-child(odd){grid-column:1/-1}
 .skin{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:3px;background:rgb(var(--bg-rgb)/.6);font-family:'Chakra Petch',sans-serif;text-transform:uppercase;letter-spacing:.06em;font-size:13px;text-align:left}
 .skin.on{border-color:var(--cy);color:var(--cy);box-shadow:0 0 12px rgb(var(--cy-rgb)/.35)}
 .skin .dots{display:flex;flex:none}.skin i{width:16px;height:16px;border-radius:50%;border:2px solid var(--bg)}.skin i+i{margin-left:-6px}
@@ -546,9 +550,10 @@ if(!S.mealTimes)S.mealTimes={Breakfast:'07:30',Lunch:'12:00',Dinner:'18:00'};
 const save=()=>{S.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}schedulePush()};
 window.claude?.hot?.snapshot?.(()=>S);
 let tab='today';
-const SKINS=[['volt','Acid Volt','#c6ff3d','#a57bff','#08090c'],['ember','Synth Ember','#ff7a1a','#c084fc','#0b0810'],['teal','Ion Teal','#19f5c1','#ffb627','#050d0f'],['neon','Original Neon','#ff2a6d','#29e7ff','#07090f']];
+const SKINS=[['volt','Sprint','#c6ff3d','#a57bff','#08090c'],['ember','Burn','#ff7a1a','#c084fc','#0b0810'],['teal','Cooldown','#19f5c1','#ffb627','#050d0f'],['neon','Pulse','#ff2a6d','#29e7ff','#07090f'],['iron','Iron','#f5f5f5','#8a8a8a','#0a0a0a']];
 const curSkin=()=>SKINS.some(x=>x[0]===S.skin)?S.skin:'volt';
-function applySkin(){const k=curSkin();document.documentElement.dataset.skin=k;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=SKINS.find(x=>x[0]===k)[4]}
+const onLogin=()=>{const o=document.getElementById('over');return !!o&&!o.hidden&&!sess&&!!o.querySelector('.welcome,#acctForm,#fgForm')};
+function applySkin(){const k=onLogin()?'iron':curSkin();document.documentElement.dataset.skin=k;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=SKINS.find(x=>x[0]===k)[4]}
 // ---- Accounts: username + password via Supabase, one cloud save per account ----
 const SB_URL='https://qopwfzbpxmztspwnckjx.supabase.co',SB_KEY='sb_publishable_ACYlqVD9yazbB_PR83pv1g_UE7CQOnO'; // Supabase project URL and publishable key (safe to publish; data is protected by row-level security)
 const SB_DOMAIN='users.questfit.invalid'; // usernames become hidden addresses; no email is ever sent
@@ -589,6 +594,7 @@ function acctCard(){
  const note=acctNote;acctNote='';
  return `<div class="toggle" style="display:block"><div><b>Signed in as <span style="color:var(--cy)">${esc(sess.u)}</span></b><p class="mut"><span id="syncTxt" aria-live="polite">${syncText()}</span></p>${note?`<p style="margin-top:6px;color:var(--cy)" role="status">${note}</p>`:''}</div><div class="row" style="margin-top:12px;flex-wrap:nowrap;gap:8px"><button class="btn ghost" style="flex:1" data-act="pw">Change password</button><button class="btn ghost" style="flex:1" data-act="logout">${logoutWarn?'Log out anyway':'Log out'}</button></div>${logoutWarn?'<p style="margin-top:8px;color:var(--o)">Some changes haven’t reached your account yet, and logging out removes this phone’s copy. Connect to the internet first, or tap again to log out anyway.</p>':''}</div><div class="toggle"><div><b>Recovery questions</b><p class="mut">${sess.rq===false?'Not set. Add them so you can reset a forgotten password.':sess.rq?'Set. Lets you reset a forgotten password.':'Lets you reset a forgotten password.'}</p></div><button class="btn ${sess.rq===false?'':'ghost'}" data-act="rq">${sess.rq===false?'Set up':'Change'}</button></div>`}
 let gate=false,acctNote='';
+new MutationObserver(()=>applySkin()).observe(document.getElementById('over'),{attributes:true,attributeFilter:['hidden'],childList:true});
 function openPw(){
  $('#over').hidden=false;
  $('#over').innerHTML=`<div class="wrap" style="padding-top:28px"><h1>Change password</h1><p class="coach" style="margin-top:10px">For ${esc(sess.u)}. You’ll stay logged in on this phone.</p>
@@ -1263,7 +1269,7 @@ function vSettings(){
  const sw=(k,l,d)=>`<div class="toggle"><div><b>${l}</b><p class="mut">${d}</p></div><button class="sw ${S[k]?'on':''}" data-act="sw" data-v="${k}" aria-pressed="${!!S[k]}" aria-label="${l}"></button></div>`;
  return `<div class="wrap settings" style="padding-top:calc(env(safe-area-inset-top,0px) + 24px)"><h1>Settings</h1>
  <div class="card"><h3>Account</h3>${acctCard()}</div>
- <div class="card"><h3>Look</h3><div class="toggle" style="display:block"><div><b>Skin</b><p class="mut">Pick your neon. Changes the whole app.</p></div><div class="skins">${SKINS.map(([k,n,a,b])=>`<button class="skin ${curSkin()===k?'on':''}" data-act="skin" data-v="${k}" aria-pressed="${curSkin()===k}"><span class="dots" aria-hidden="true"><i style="background:${a}"></i><i style="background:${b}"></i></span>${n}</button>`).join('')}</div></div></div>
+ <div class="card"><h3>Look</h3><div class="toggle" style="display:block"><div><b>Color scheme</b><p class="mut">Pick your colors. Changes the whole app.</p></div><div class="skins">${SKINS.map(([k,n,a,b])=>`<button class="skin ${curSkin()===k?'on':''}" data-act="skin" data-v="${k}" aria-pressed="${curSkin()===k}"><span class="dots" aria-hidden="true"><i style="background:${a}"></i><i style="background:${b}"></i></span>${n}</button>`).join('')}</div></div></div>
  <div class="card"><h3>${showW()?'Workouts and coach':'Coach'}</h3>${showW()?gearCard():''}${sw('voice','Coach voice',showW()?'Spoken cues during workouts':'Spoken coach messages')}${showW()?sw('reps','Track reps','Count reps between sets (optional)'):''}</div>
  <div class="card"><h3>Your plan</h3><div class="toggle"><div><b>${esc(p.name)}’s plan</b><p class="mut">${goalsText(p)} · ${p.days} days a week${showW()?' · '+types().map(k=>({cal:'bodyweight',weights:'weights',cardio:'cardio'})[k]).join(', '):''}${p.life?' · '+({sedentary:'sedentary',active:'active',very:'very active'}[p.life])+' now':''}</p></div><button class="btn ghost" data-act="setup">Redo setup</button></div></div>
  ${friendsCard()}
