@@ -219,6 +219,7 @@ nav.tabs button.on span{background:var(--cy);box-shadow:0 0 10px var(--cy)}
 .verdict{border-radius:4px}
 .prog b{background:linear-gradient(90deg,var(--o),var(--cy))}
 #stats .row b[style*="Chakra"]{color:var(--ink)}
+.linkish{background:none;border:0;padding:10px 4px;color:var(--cy);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .skins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .skin{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:3px;background:rgb(var(--bg-rgb)/.6);font-family:'Chakra Petch',sans-serif;text-transform:uppercase;letter-spacing:.06em;font-size:13px;text-align:left}
 .skin.on{border-color:var(--cy);color:var(--cy);box-shadow:0 0 12px rgb(var(--cy-rgb)/.35)}
@@ -361,12 +362,113 @@ try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 let isNew=false;
 if(!S||!S.profile){if(window.claude?.hot?.data?.profile)S=window.claude.hot.data;else{S=sample();isNew=true}}
 if(!S.mealTimes)S.mealTimes={Breakfast:'07:30',Lunch:'12:00',Dinner:'18:00'};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{S.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}schedulePush()};
 window.claude?.hot?.snapshot?.(()=>S);
 let tab='today';
 const SKINS=[['volt','Acid Volt','#c6ff3d','#a57bff','#08090c'],['ember','Synth Ember','#ff7a1a','#c084fc','#0b0810'],['teal','Ion Teal','#19f5c1','#ffb627','#050d0f'],['neon','Original Neon','#ff2a6d','#29e7ff','#07090f']];
 const curSkin=()=>SKINS.some(x=>x[0]===S.skin)?S.skin:'volt';
 function applySkin(){const k=curSkin();document.documentElement.dataset.skin=k;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=SKINS.find(x=>x[0]===k)[4]}
+// ---- Accounts: username + password via Supabase, one cloud save per account ----
+const SB_URL='https://qopwfzbpxmztspwnckjx.supabase.co',SB_KEY='sb_publishable_ACYlqVD9yazbB_PR83pv1g_UE7CQOnO'; // Supabase project URL and publishable key (safe to publish; data is protected by row-level security)
+const SB_DOMAIN='users.questfit.invalid'; // usernames become hidden addresses; no email is ever sent
+const SESS='questfit-session';
+let sess=null;try{sess=JSON.parse(localStorage.getItem(SESS))}catch(e){}
+let pushT=null,syncErr=false,acctMode='up',acctBusy=false,logoutWarn=false,conflict=null;
+const sbOn=()=>!!(SB_URL&&SB_KEY);
+const saveSess=s=>{sess=s;try{s?localStorage.setItem(SESS,JSON.stringify(s)):localStorage.removeItem(SESS)}catch(e){}};
+const dirty=()=>!!sess&&!S.sample&&(S.updatedAt||0)>(sess.syncedAt||0);
+const writeLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+async function sbAuth(path,body){const r=await fetch(SB_URL+'/auth/v1/'+path,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw {...j,status:r.status};return j}
+const keepSess=(j,u)=>saveSess({...(sess||{}),at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,uid:j.user.id,u});
+async function token(){
+ if(Date.now()>sess.exp-60000){try{keepSess(await sbAuth('token?grant_type=refresh_token',{refresh_token:sess.rt}),sess.u)}catch(e){if(e.status===400||e.status===401){saveSess(null);render()}throw e}}
+ return sess.at}
+async function sbRest(method,q,body){const t=await token();const r=await fetch(SB_URL+'/rest/v1/saves'+q,{method,headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:body?JSON.stringify(body):undefined});if(!r.ok)throw {...await r.json().catch(()=>({})),status:r.status};return method==='GET'?r.json():null}
+const pull=async()=>(await sbRest('GET','?select=data,updated_at&user_id=eq.'+sess.uid))[0]||null;
+async function push(){
+ if(!sess||S.sample)return;const at=S.updatedAt||Date.now();
+ try{await sbRest('POST','?on_conflict=user_id',{user_id:sess.uid,username:sess.u,data:S,updated_at:new Date(at).toISOString()});if(sess){sess.syncedAt=Math.max(sess.syncedAt||0,at);saveSess(sess)}syncErr=false}catch(e){syncErr=true}
+ updAcct()}
+function schedulePush(){if(!sess||S.sample)return;clearTimeout(pushT);pushT=setTimeout(push,1500);updAcct()}
+function adopt(r){S=r.data;if(!S.mealTimes)S.mealTimes={Breakfast:'07:30',Lunch:'12:00',Dinner:'18:00'};S.updatedAt=Date.parse(r.updated_at);writeLocal();sess.syncedAt=S.updatedAt;saveSess(sess)}
+async function syncDown(){
+ if(!sess||!sbOn())return;
+ try{const r=await pull();syncErr=false;
+  if(!r){if(!S.sample)push();return}
+  const ru=Date.parse(r.updated_at),other=ru>(sess.syncedAt||0);
+  if(other&&(!dirty()||ru>(S.updatedAt||0))){adopt(r);if($('#over').hidden){const sc=scrollY;render();scrollTo(0,sc)}}
+  else if(dirty())push()}
+ catch(e){syncErr=true}
+ updAcct()}
+function syncText(){if(syncErr)return 'Offline. Will sync when you’re back online.';if(dirty())return 'Syncing…';return 'Synced'}
+function updAcct(){const t=$('#syncTxt');if(t)t.textContent=syncText()}
+function acctCard(){
+ if(!sbOn())return '';
+ if(!sess)return `<div class="toggle" style="display:block"><div><b>Account</b><p class="mut">Save your progress online and pick it up on any phone.</p></div><div class="row" style="margin-top:10px;flex-wrap:nowrap"><button class="btn ghost" style="flex:1" data-act="acct" data-v="in">Log in</button><button class="btn" style="flex:1" data-act="acct" data-v="up">Create account</button></div></div>`;
+ return `<div class="toggle" style="display:block"><div class="row sp"><div><b>Account</b><p class="mut">Signed in as <b style="color:var(--ink)">${esc(sess.u)}</b><br><span id="syncTxt" aria-live="polite">${syncText()}</span></p></div><button class="btn ghost" data-act="logout">${logoutWarn?'Log out anyway':'Log out'}</button></div>${logoutWarn?'<p style="margin-top:8px;color:var(--o)">Some changes haven’t reached your account yet, and logging out removes this phone’s copy. Connect to the internet first, or tap again to log out anyway.</p>':''}</div>`}
+function openAcct(m){
+ acctMode=m;conflict=null;const up=m==='up';
+ $('#over').hidden=false;
+ $('#over').innerHTML=`<div class="wrap" style="padding-top:28px"><h1>${up?'Create account':'Log in'}</h1><p class="coach" style="margin-top:10px">${up?'Pick a username and password. No email or phone number needed.':'Welcome back. Your progress is waiting.'}</p>
+ <form id="acctForm" novalidate><label class="q" for="aU" style="display:block">Username</label><input id="aU" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" required>
+ ${up?'<p class="mut" style="margin-top:6px;font-size:14px">3 to 20 letters, numbers or underscores.</p>':''}
+ <label class="q" for="aP" style="display:block">Password</label><input id="aP" type="password" autocomplete="${up?'new-password':'current-password'}" required>
+ ${up?'<label class="q" for="aP2" style="display:block">Confirm password</label><input id="aP2" type="password" autocomplete="new-password" required><p class="mut" style="margin-top:6px;font-size:14px">At least 8 characters. There’s no email, so a forgotten password can’t be reset. Use a password manager or write it down.</p>':''}
+ <p id="acctErr" role="alert" style="margin-top:12px;color:var(--o);min-height:1.5em"></p>
+ <div class="row" style="margin-top:16px;flex-wrap:nowrap"><button type="button" class="btn ghost" data-act="acctx">Cancel</button><button class="btn" style="flex:1" id="acctGo">${up?'Create account':'Log in'}</button></div></form>
+ <p class="mut" style="margin-top:20px;text-align:center">${up?'Already have an account?':'New here?'} <button type="button" class="linkish" data-act="acct" data-v="${up?'in':'up'}">${up?'Log in':'Create an account'}</button></p></div>`;
+ scrollTo(0,0);setTimeout(()=>{const u=$('#aU');if(u)u.focus()},50)}
+function authMsg(e){
+ if(e instanceof TypeError)return 'Can’t reach the server. Check your connection and try again.';
+ const c=e.error_code||e.code||'';
+ if(c==='user_already_exists'||/already registered/i.test(e.msg||''))return 'That username is taken. Try another.';
+ if(c==='invalid_credentials'||e.error==='invalid_grant')return 'Username or password is wrong.';
+ if(c==='weak_password')return 'That password is too weak. Try a longer one.';
+ if(e.status===429)return 'Too many tries. Wait a few minutes and try again.';
+ return 'Something went wrong. Try again.'}
+async function acctSubmit(){
+ if(acctBusy)return;const err=$('#acctErr'),go=$('#acctGo'),up=acctMode==='up';
+ const u=$('#aU').value.trim().toLowerCase(),p=$('#aP').value;
+ if(!/^[a-z0-9_]{3,20}$/.test(u)){err.textContent='Usernames are 3 to 20 letters, numbers or underscores.';return}
+ if(up&&p.length<8){err.textContent='Passwords need at least 8 characters.';return}
+ if(up&&p!==$('#aP2').value){err.textContent='The passwords don’t match.';return}
+ if(!p){err.textContent='Enter your password.';return}
+ acctBusy=true;go.disabled=true;go.textContent=up?'Creating…':'Logging in…';err.textContent='';
+ try{
+  const j=await sbAuth(up?'signup':'token?grant_type=password',{email:u+'@'+SB_DOMAIN,password:p,...(up?{data:{username:u}}:{})});
+  if(!j.access_token)throw {msg:'no session'};
+  keepSess(j,u);sess.syncedAt=0;saveSess(sess);logoutWarn=false;
+  if(up){if(!S.sample)await push();acctDone(S.sample?'Account created. Now let’s build your plan.':'Account created. Your progress is saved to it.');if(S.sample&&window.qfSetup)window.qfSetup();return}
+  const r=await pull();
+  if(!r){if(!S.sample)await push();acctDone('Logged in.');return}
+  if(S.sample||!S.profile){adopt(r);acctDone('Welcome back, '+(S.profile?.name||u)+'.');return}
+  conflict=r;showConflict()}
+ catch(e){err.textContent=authMsg(e);if(go){go.disabled=false;go.textContent=up?'Create account':'Log in'}}
+ finally{acctBusy=false}}
+function acctDone(msg){$('#over').hidden=true;tab='today';render();updAcct();say(msg)}
+function showConflict(){
+ const when=new Date(conflict.updated_at).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+ $('#over').innerHTML=`<div class="wrap" style="padding-top:28px"><h1>Two versions</h1><p class="coach" style="margin-top:10px">This phone has a plan for ${esc(S.profile.name)}, and your account has progress saved on ${when}${conflict.data?.profile?.name?' for '+esc(conflict.data.profile.name):''}. Which one do you want to keep?</p>
+ <div class="card"><b>Use my account’s progress</b><p class="mut" style="margin-top:4px">Replaces what’s on this phone.</p><button class="btn wide" style="margin-top:10px" data-act="kpick" data-v="cloud">Use account</button></div>
+ <div class="card"><b>Keep this phone’s progress</b><p class="mut" style="margin-top:4px">Replaces what’s saved in your account.</p><button class="btn ghost wide" style="margin-top:10px" data-act="kpick" data-v="phone">Keep this phone’s</button></div></div>`;
+ scrollTo(0,0)}
+async function logout(){
+ if(dirty()&&!logoutWarn){clearTimeout(pushT);await push();if(dirty()){logoutWarn=true;render();return}}
+ const t=sess&&sess.at;saveSess(null);logoutWarn=false;syncErr=false;
+ if(t)fetch(SB_URL+'/auth/v1/logout',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t}}).catch(()=>{});
+ try{localStorage.removeItem(KEY)}catch(e){}
+ S=sample();tab='today';render();scrollTo(0,0)}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v;
+ if(a==='acct')openAcct(v);
+ if(a==='acctx'){$('#over').hidden=true}
+ if(a==='logout')logout();
+ if(a==='kpick'&&conflict){if(v==='cloud')adopt(conflict);else{sess.syncedAt=0;S.updatedAt=Date.now();writeLocal();push()}conflict=null;acctDone(v==='cloud'?'Switched to your account’s progress.':'Saved this phone’s progress to your account.')}
+});
+document.addEventListener('submit',e=>{if(e.target.id==='acctForm'){e.preventDefault();acctSubmit()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncDown()});
+addEventListener('online',()=>{syncErr=false;dirty()?push():syncDown()});
+if(sess)setTimeout(syncDown,0);
 
 function say(t){if(!S.voice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.02;speechSynthesis.speak(u)}catch(e){}}
 
@@ -671,7 +773,7 @@ function vProgress(){
  ${showW()?(()=>{const T=S.tests||[];if(!T.length)return `<div class="card"><h3>Strength test</h3><p class="mut" style="margin-top:4px">Take your week 1 test to set your starting numbers.</p></div>`;const f=T[0],l=T[T.length-1];return `<div class="card"><div class="row sp"><h3>Strength test</h3><span class="mut">${T.length>1?'First vs latest':'Your starting point'}</span></div><div style="margin-top:8px">${[...new Set([...Object.keys(f.reps),...Object.keys(l.reps)])].filter(m=>MOVES[m]).map(m=>{const a=f.reps[m],b=l.reps[m],d=(b??0)-(a??0);return `<div class="meal"><span>${MOVES[m].name}</span><span style="font-weight:700;white-space:nowrap">${T.length>1?(a??'–')+' → ':''}${b??'–'}${T.length>1&&d>0?` <span style="color:var(--g)">+${d}</span>`:''}</span></div>`}).join('')}</div><p class="mut" style="margin-top:6px">${testDue()?'Retest is due.':'Next retest in '+(28-ago(l.date))+' days.'}</p></div>`})():''}
  <div class="card"><h3>Workouts</h3><div class="stats" style="margin-top:10px"><div class="stat"><span class="mut">This week</span><b>${thisWeek(S.workouts).length} of ${p.days}</b></div><div class="stat"><span class="mut">Week streak</span><b>${weekStreak()}</b></div><div class="stat"><span class="mut">All time</span><b>${S.workouts.length}</b></div></div></div>
  <div class="card"><h3 style="margin-bottom:10px">Badges</h3><div class="badges">${B.map(([n,g])=>`<div class="badge ${g?'got':''}">${n}</div>`).join('')}</div></div>
- <div class="card"><h3>Settings</h3><div class="toggle" style="display:block"><div><b>Skin</b><p class="mut">Pick your neon. Changes the whole app.</p></div><div class="skins">${SKINS.map(([k,n,a,b])=>`<button class="skin ${curSkin()===k?'on':''}" data-act="skin" data-v="${k}" aria-pressed="${curSkin()===k}"><span class="dots" aria-hidden="true"><i style="background:${a}"></i><i style="background:${b}"></i></span>${n}</button>`).join('')}</div></div>${sw('voice','Coach voice','Spoken cues during workouts')}${sw('reps','Track reps','Count reps between sets (optional)')}
+ <div class="card"><h3>Settings</h3>${acctCard()}<div class="toggle" style="display:block"><div><b>Skin</b><p class="mut">Pick your neon. Changes the whole app.</p></div><div class="skins">${SKINS.map(([k,n,a,b])=>`<button class="skin ${curSkin()===k?'on':''}" data-act="skin" data-v="${k}" aria-pressed="${curSkin()===k}"><span class="dots" aria-hidden="true"><i style="background:${a}"></i><i style="background:${b}"></i></span>${n}</button>`).join('')}</div></div>${sw('voice','Coach voice','Spoken cues during workouts')}${sw('reps','Track reps','Count reps between sets (optional)')}
  <div class="toggle"><div><b>${esc(p.name)}’s plan</b><p class="mut">${goalsText(p)} · ${p.days} days a week${showW()?' · '+types().map(k=>({cal:'bodyweight',weights:'weights',cardio:'cardio'})[k]).join(', '):''}${p.life?' · '+({sedentary:'sedentary',active:'active',very:'very active'}[p.life])+' now':''}</p></div><button class="btn ghost" data-act="setup">Redo setup</button></div>
  <div class="toggle" style="display:block"><div class="row sp"><div><b>Backup code</b><p class="mut">Copy it and email it to yourself. Paste it back here to restore everything.</p></div><button class="btn ghost" data-act="backup">${showBackup?'Hide':'Show code'}</button></div>${showBackup?`<textarea id="bkOut" readonly rows="4" style="width:100%;margin-top:10px;font:13px/1.4 ui-monospace,monospace;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink);overflow-wrap:anywhere">${encode()}</textarea><button class="btn wide" style="margin-top:8px" data-act="copy">Copy code</button><label class="q" for="bkIn" style="display:block">Restore from a code</label><textarea id="bkIn" rows="3" placeholder="Paste your SC1. code here" style="width:100%;font:13px/1.4 ui-monospace,monospace;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink)"></textarea><button class="btn ghost wide" style="margin-top:8px" data-act="restore">Restore</button><p class="mut" style="margin-top:6px">${esc(restoreMsg)}</p>`:''}</div>
  <div class="toggle"><div><b>Clear all data</b><p class="mut">${confirmClear?'This cannot be undone. Are you sure?':'Start completely fresh'}</p></div>${confirmClear?`<div class="row"><button class="btn ghost" data-act="noclear">Keep</button><button class="btn" data-act="clear">Clear</button></div>`:`<button class="btn ghost" data-act="askclear">Clear</button>`}</div></div></div>`;
@@ -710,6 +812,7 @@ const INS=Array.from({length:12},(_,i)=>[i,i+' in']);
 const ACT=['Sedentary','Lightly active','Moderately active','Very active','Extremely active'];
 function steps(){const W=O.focus!=='diet',L=O.goals.includes('lose');return ['name','basics','activity','interest','overall','areas'].concat(W?['methods','gear','prefs']:[],L?['weight']:[],['check','done'])}
 function openSetup(){O={name:'',coachStyle:'friendly',sex:'',age:30,hFt:5,hIn:9,weight:'',life:1,focus:'both',mpd:3,overall:'',goals:[],methods:[],gear:[],types:[],typesTouched:false,target:'',weeks:26,longTarget:'',longWeeks:52,lwTouched:false,level:'beginner',days:3};oi=0;$('#over').hidden=false;rSetup()}
+window.qfSetup=openSetup;
 const getP=(o,path)=>path.split('.').reduce((a,k)=>a==null?a:a[k],o);
 const setP=(o,path,v)=>{const ks=path.split('.'),last=ks.pop();ks.reduce((a,k)=>a[k],o)[last]=v};
 const hRange=(ft,inch)=>{const h=(+ft||0)*12+(+inch||0);return h>0?[Math.round(18.5*h*h/703),Math.round(24.9*h*h/703)]:null};
@@ -738,7 +841,7 @@ function rSetup(){
  const ST=steps();if(oi>=ST.length)oi=ST.length-1;const s=ST[oi],chip=(f,v,l)=>`<button type="button" class="chip ${String(getP(O,f))===String(v)?'on':''}" data-act="o" data-f="${f}" data-v="${v}">${l||v}</button>`;
  const inp=(f,ph,lab,num)=>`<div><label class="q" for="i-${f}" style="display:block">${lab}</label><input id="i-${f}" data-f="${f}" ${num?'type="number" inputmode="decimal"':'inputmode="numeric"'} placeholder="${ph}" value="${esc(getP(O,f))}"></div>`;
  let h='';
- if(s==='name')h=`<h1>Hey, I’m your coach.</h1><p class="coach" style="margin-top:10px">I’ll be your guide and your quest giver. A few quick questions and I’ll build your plan. No judgement, ever.</p><label class="q" for="oName" style="display:block">What should I call you?</label><input id="oName" data-f="name" value="${esc(O.name)}" autocomplete="given-name"><p class="q">How should I talk to you? <span class="mut" style="font-weight:400">(optional)</span></p><div class="chips">${chip('coachStyle','friendly','Friendly and encouraging')}${chip('coachStyle','direct','Direct and tough')}</div>${S.sample?'<p class="mut" style="margin-top:12px;font-size:14px">Already have a backup code from another phone? Tap “Just looking,” then go to Progress, Settings, Backup code to restore.</p>':''}`;
+ if(s==='name')h=`<h1>Hey, I’m your coach.</h1><p class="coach" style="margin-top:10px">I’ll be your guide and your quest giver. A few quick questions and I’ll build your plan. No judgement, ever.</p><label class="q" for="oName" style="display:block">What should I call you?</label><input id="oName" data-f="name" value="${esc(O.name)}" autocomplete="given-name"><p class="q">How should I talk to you? <span class="mut" style="font-weight:400">(optional)</span></p><div class="chips">${chip('coachStyle','friendly','Friendly and encouraging')}${chip('coachStyle','direct','Direct and tough')}</div>${S.sample&&sbOn()?'<p class="mut" style="margin-top:16px">Already have an account? <button type="button" class="linkish" data-act="acct" data-v="in">Log in</button></p>':''}${S.sample?'<p class="mut" style="margin-top:8px;font-size:14px">Have a backup code instead? Tap “Just looking,” then go to Progress, Settings, Backup code to restore.</p>':''}`;
  if(s==='basics')h=`<h1>The basics</h1><p class="q">Sex</p><div class="chips">${chip('sex','Male')}${chip('sex','Female')}${chip('sex','Prefer not to say')}</div><div class="wrow"><div><p class="q">Age</p>${wheelH('age',AGES,O.age)}</div><div><p class="q">Height</p><div class="two">${wheelH('hFt',FT,O.hFt)}${wheelH('hIn',INS,O.hIn)}</div></div></div>${inp('weight','lb','Current weight',1)}`;
  if(s==='activity')h=`<h1>Your days</h1><p class="q">Right now, my days are mostly…</p><p id="actNow" style="font-family:'Chakra Petch',sans-serif;font-size:24px;font-weight:700;color:var(--cy);margin:8px 0 14px">${ACT[O.life]}</p><input type="range" class="act" min="0" max="4" step="1" data-f="life" value="${O.life}" aria-label="Activity level" aria-valuetext="${ACT[O.life]}"><div class="actl">${ACT.map((a,i)=>`<span class="${+O.life===i?'on':''}">${a}</span>`).join('')}</div>`;
  if(s==='interest')h=`<h1>How can I help?</h1><p class="q">I’m interested in…</p><div class="chips">${chip('focus','workouts','Working out')}${chip('focus','diet','Eating better')}${chip('focus','both','Both')}</div>${O.focus!=='workouts'?`<p class="q">How many meals do you usually eat a day?</p><div class="chips">${chip('mpd',2,'2')}${chip('mpd',3,'3')}${chip('mpd',4,'4 or more')}</div><p class="mut" style="margin-top:6px;font-size:14px">This sets your meal reminders. Snacks can always be added.</p>`:''}`;
