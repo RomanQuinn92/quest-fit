@@ -232,6 +232,18 @@ select:focus{outline:1px solid var(--cy)}
 .friend{border-bottom:1px solid var(--line)}.friend summary{cursor:pointer;list-style:none;min-height:44px}.friend summary::-webkit-details-marker{display:none}
 .fstats{display:grid;grid-template-columns:repeat(5,34px);gap:4px;text-align:center;font-family:'Chakra Petch',sans-serif;flex:none}
 .cmp{display:grid;grid-template-columns:minmax(0,1fr) 64px 84px;gap:6px 10px;align-items:center;padding:4px 0 2px}.cmp b{text-align:center;font-family:'Chakra Petch',sans-serif;overflow-wrap:anywhere}.cmp .win{color:var(--cy)}
+.faces{display:flex;gap:10px;flex-wrap:wrap}
+.face{display:inline-flex;flex-direction:column;align-items:center;gap:4px;min-width:84px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:3px;background:rgb(var(--bg-rgb)/.6);color:var(--ink);font-size:13px;font-weight:600}
+.face svg{width:30px;height:30px}
+.face.on{background:var(--cy);color:var(--cyink);border-color:var(--cy);box-shadow:0 0 12px rgb(var(--cy-rgb)/.45)}
+.mood{display:inline-flex;align-items:center;gap:2px;vertical-align:-4px}.mood svg{width:18px;height:18px}
+.logrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.rm{min-height:44px;min-width:44px;padding:0 12px;border:1px solid var(--line);border-radius:3px;background:transparent;color:var(--mut);font-size:13px;font-weight:600;grid-row:span 2}
+.rm.sure{border-color:var(--o);color:var(--o)}
+.trk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.trk .cnt{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:20px;text-align:right}
+.mbar{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut);align-items:center}
+.tag.warn{color:var(--o);border-color:var(--o)}
 .linkish{background:none;border:0;padding:10px 4px;color:var(--cy);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .skins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .skin{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:3px;background:rgb(var(--bg-rgb)/.6);font-family:'Chakra Petch',sans-serif;text-transform:uppercase;letter-spacing:.06em;font-size:13px;text-align:left}
@@ -257,6 +269,26 @@ const today=()=>ds(new Date());
 const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return ds(d)};
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const ago=s=>Math.round((parse(today())-parse(s))/864e5);
+const when=d=>{const a=ago(d);return a===0?'Today':a===1?'Yesterday':a+' days ago'};
+// Sad / neutral / happy ratings, and a counter that spots favorites and things getting old.
+const MOODS={1:'Didn’t like it',2:'It was okay',3:'Loved it'},FACEP={1:'M8 16.5q4-3.5 8 0',2:'M8.5 15.5h7',3:'M8 14q4 4 8 0'};
+const face=n=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><circle cx="9" cy="10" r=".7" fill="currentColor"/><circle cx="15" cy="10" r=".7" fill="currentColor"/><path d="${FACEP[n]}"/></svg>`;
+const faceRow=(act,cur,center)=>`<div class="faces" role="group" style="${center?'justify-content:center;':''}margin-top:10px">${[1,2,3].map(n=>`<button type="button" class="face ${cur===n?'on':''}" data-act="${act}" data-v="${n}" aria-pressed="${cur===n}">${face(n)}<span>${MOODS[n]}</span></button>`).join('')}</div>`;
+const moodIc=n=>n?`<span class="mood" role="img" aria-label="${MOODS[n]}">${face(n)}</span>`:'';
+function moodTag(ms){const r=ms.filter(Boolean),av=a=>a.reduce((x,y)=>x+y,0)/a.length;
+ if(r.length>=4&&av(r.slice(0,-3))-av(r.slice(-3))>=.7)return 'old';
+ if(r.length>=2&&r.slice(-2).every(x=>x===1))return 'meh';
+ if(r.length>=3&&av(r)>=2.5)return 'fav';return ''}
+const TAGS={fav:'<span class="tag">Favorite</span>',old:'<span class="tag warn">Getting old?</span>',meh:'<span class="tag warn">Not a fan</span>'};
+function tally(rows){const o={};rows.forEach(([k,d,m])=>{const t=o[k]||(o[k]={k,n:0,moods:[],last:d});t.n++;t.moods.push(m||0);if(parse(d)>=parse(t.last))t.last=d});
+ return Object.values(o).map(t=>({...t,tag:moodTag(t.moods),c:[1,2,3].map(i=>t.moods.filter(x=>x===i).length)})).sort((a,b)=>b.n-a.n||parse(b.last)-parse(a.last))}
+const wName=k=>(PLANS[k]&&PLANS[k].name)||k;
+const foodTally=()=>tally(S.meals.flatMap(m=>(m.text||'').split(', ').filter(n=>n&&n!=='Water').map(n=>[n,m.date,m.mood])));
+function trackRows(list,label){return list.map(t=>`<div class="trk"><div><b>${esc(label(t.k))}</b> ${TAGS[t.tag]||''}<div class="mbar" style="margin-top:4px">${t.c.some(Boolean)?[3,2,1].map(i=>`<span>${moodIc(i)} ${t.c[i-1]}</span>`).join(''):'<span>Not rated yet</span>'}<span>Last: ${when(t.last).toLowerCase()}</span></div></div><span class="cnt">×${t.n}</span></div>`).join('')}
+function trackNote(list,label){const f=list.filter(t=>t.tag==='fav').map(t=>label(t.k)),o=list.filter(t=>t.tag==='old'||t.tag==='meh').map(t=>label(t.k));
+ return [f.length?`Favorites: ${f.slice(0,3).map(esc).join(', ')}.`:'',o.length?`${o.slice(0,3).map(esc).join(', ')} ${o.length>1?'seem':'seems'} to be losing its shine. Try something different next time.`:''].filter(Boolean).join(' ')||'Tap a face after each one and I’ll spot your favorites, and anything getting old.'}
+let rmKey=null;
+const rmBtn=(act,i)=>`<button type="button" class="rm ${rmKey===act+i?'sure':''}" data-act="${act}" data-v="${i}">${rmKey===act+i?'Tap to remove':'Remove'}</button>`;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const KEY='steady-coach-v1';
 
@@ -822,6 +854,10 @@ function vWorkouts(){
  const rk=recPlan();
  return `<div class="wrap" style="padding-top:calc(env(safe-area-inset-top,0px) + 24px)"><h1>Workouts</h1><p class="mut" style="margin-top:6px">${types().includes('weights')?'Built around your gear.':'No equipment needed.'} Follow the moving figure and the timer. Sessions start at 15 minutes and grow toward ${capOf(S.profile)} as you get stronger.</p>
  ${order().map(k=>[k,planFor(k)]).map(([k,p])=>`<div class="card"><div class="row sp"><h2 style="margin:0">${p.name}</h2>${k===rk?'<span class="tag">Up next</span>':''}</div><p style="margin:6px 0 4px"><b>${p.sub}.</b> ${p.desc}${p.gear?' Needs a pair of dumbbells.':''}</p><p class="mut">${mins(p)} min · ${p.work}s on, ${p.rest}s rest · ${p.rounds} rounds · ${p.moves.map(m=>MOVES[m].name).filter((v,i,a)=>a.indexOf(v)===i).join(', ')}</p><button class="btn wide" style="margin-top:12px" data-act="start" data-v="${k}">Start</button></div>`).join('')}
+${S.workouts.length||(S.cardio||[]).length?(()=>{const T=tally(S.workouts.map(w=>[w.plan,w.date,w.mood]));
+ const rec=S.workouts.map((w,i)=>({a:'rmwo',i,date:w.date,ix:i,name:wName(w.plan),d:`${w.mins||0} min${w.feel?' · '+esc(w.feel):''}`,mood:w.mood})).concat((S.cardio||[]).map((c,i)=>({a:'rmcar',i,date:c.date,ix:i,name:CKINDS[c.kind]||'Cardio',d:`${c.min} min of cardio`}))).sort((x,y)=>parse(y.date)-parse(x.date)||y.ix-x.ix).slice(0,10);
+ return `${T.length?`<div class="card"><h2 style="margin:0">Your favorites</h2><p class="mut" style="margin-top:6px">${trackNote(T,wName)}</p><div style="margin-top:6px">${trackRows(T,wName)}</div></div>`:''}
+ <div class="card"><h2 style="margin:0">Recent workouts</h2><p class="mut" style="margin-top:6px">Logged one by accident? Remove it here.</p><div style="margin-top:6px">${rec.map(r=>`<div class="logrow"><span><b>${esc(r.name)}</b> ${moodIc(r.mood)}</span>${rmBtn(r.a,r.i)}<span class="mut" style="font-size:14px">${when(r.date)} · ${r.d}</span></div>`).join('')}</div></div>`})():''}
  <div class="card"><h2 style="margin:0">Strength test</h2><p style="margin:6px 0 4px">One minute per move, count your reps. Do it in week 1, then once a month to see your growth.</p><button class="btn ghost wide" style="margin-top:12px" data-act="test">Take the test</button></div>
  <h2 style="margin-top:28px">Move library</h2><div class="lib">${[...new Set(order().flatMap(k=>PLANS[k].moves).concat(testMoves()))].map(k=>{const m=MOVES[k];return `<div class="mv">${figSvg(k)}<h3 style="margin-top:10px">${m.name}</h3>${worksOf(k)?`<p style="margin-top:4px;font-size:14px"><b>Works:</b> ${worksOf(k)}</p>`:''}<ul>${m.cues.map(c=>`<li>${c}</li>`).join('')}</ul><p class="mut" style="margin-top:8px">Easier: ${m.easy}<br>Harder: ${m.hard}</p></div>`}).join('')}</div></div>`;
 }
@@ -886,7 +922,7 @@ function slotsToday(){const tm=S.meals.filter(m=>m.date===today()),sk=(S.skips||
 function mealDue(){const n=nowMin();const x=slotsToday().find(x=>!x.m&&!x.skip&&n>=minsOf(S.mealTimes[x.k])&&n<minsOf(S.mealTimes[x.k])+120);return x?x.k:null}
 function guessKind(){const n=nowMin();let best='Snack',bd=75;mealSlots().forEach(k=>{const d=Math.abs(n-minsOf(S.mealTimes[k]));if(d<bd&&!slotsToday().find(x=>x.k===k).m){bd=d;best=k}});return best}
 let mealKind=null;
-let plate={produce:[],protein:[],grain:[],dairy:[],extra:[],drink:[]},pSec='produce',pQ='',youStars=0,mealFull='',lastMeal=null;
+let plate={produce:[],protein:[],grain:[],dairy:[],extra:[],drink:[]},pSec='produce',pQ='',youStars=0,mealFull='',mealMood=0,lastMeal=null;
 const plateItems=()=>SECS.flatMap(([k])=>plate[k].map(n=>({n,sec:k,f:FMAP[n]||{n,g:'custom',pt:rate(n,'Content')-3.5,custom:1}})));
 function scorePlate(full){const it=plateItems();let sc=3+it.reduce((a,x)=>a+(x.f.pt>0?x.f.pt*.55:x.f.pt*.4),0);const VEGX=['Lettuce, tomato, onion','Avocado','Salsa'];const has=g=>it.some(x=>x.f.g===g||(g==='produce'&&VEGX.includes(x.n)));
  if(has('produce')&&has('protein')&&has('grain'))sc+=.4;if(!has('produce'))sc-=.4;
@@ -906,7 +942,7 @@ const POOL={
  M:{protein:['Salmon','Chicken breast','Tuna','White fish','Shrimp','Turkey','Beans','Tofu','Pork chop','Eggs','Steak'],grain:['Brown rice','Quinoa','Sweet potato','Whole wheat pasta','Baked potato','Whole wheat bread','Tortilla'],produce:['Broccoli','Salad greens','Green beans','Carrots','Spinach','Peppers','Asparagus','Zucchini','Mixed veggies','Tomatoes','Cucumber'],extra:['Avocado','Salsa','Oil and vinegar','Lettuce, tomato, onion']},
  S:[['Apple','Nuts'],['Yogurt','Berries'],['Banana','Peanut butter'],['Carrots','Cottage cheese'],['Grapes','Cheese'],['Orange','Nuts']]};
 const secOf=n=>{const f=FMAP[n];return f?(f.g==='dairy'&&['Yogurt','Cottage cheese'].includes(n)?'protein':f.g):'extra'};
-function pickW(arr,avoid){const fav={};S.meals.forEach(m=>(m.text||'').split(', ').forEach(n=>fav[n]=(fav[n]||0)+1));const w=arr.map(n=>(avoid.includes(n)?.25:1)*(1+Math.min(3,fav[n]||0)*.5));let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<arr.length;i++){r-=w[i];if(r<=0)return arr[i]}return arr[0]}
+function pickW(arr,avoid){const fav={};S.meals.forEach(m=>(m.text||'').split(', ').forEach(n=>fav[n]=(fav[n]||0)+1));const tg={};foodTally().forEach(t=>tg[t.k]=t.tag);const w=arr.map(n=>(avoid.includes(n)?.25:1)*(1+Math.min(3,fav[n]||0)*.5)*(tg[n]==='old'||tg[n]==='meh'?.3:1));let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<arr.length;i++){r-=w[i];if(r<=0)return arr[i]}return arr[0]}
 function makeMeal(kind,used){used=used||[];if(kind==='Snack'){const opts=POOL.S.filter(x=>!x.some(n=>used.includes(n)));const o=(opts.length?opts:POOL.S)[Math.floor(Math.random()*(opts.length||POOL.S.length))];return{kind,items:o.map(n=>({sec:secOf(n),n}))}}
  const P=kind==='Breakfast'?POOL.B:POOL.M;const it=[{sec:'protein',n:pickW(P.protein,used)},{sec:'grain',n:pickW(P.grain,used)},{sec:'produce',n:pickW(P.produce,used)}];
  if(kind!=='Breakfast'){let v2=pickW(P.produce,used.concat(it[2].n));if(v2===it[2].n)v2=P.produce[(P.produce.indexOf(v2)+1)%P.produce.length];it.push({sec:'produce',n:v2});if(Math.random()<.6)it.push({sec:'extra',n:pickW(P.extra,used)})}
@@ -924,7 +960,7 @@ function shopList(ms){const c={};ms.forEach(m=>m.items.forEach(x=>{if(x.n!=='Wat
 function foodSmarts(){const r=S.meals.filter(m=>m.you);if(!r.length)return null;const cr=m=>Math.max(0,1-Math.abs(m.you-m.stars)/2);const sc=a=>Math.round(a.reduce((x,m)=>x+cr(m),0)/a.length*100);let wk=r.filter(m=>ago(m.date)<7),lbl='this week';if(!wk.length){wk=r.slice(-10);lbl='your last '+wk.length+' meals'}const hits=wk.filter(m=>cr(m)===1).length,close=wk.filter(m=>cr(m)>=.75&&cr(m)<1).length;const first=r.slice(0,Math.min(7,r.length));return{v:sc(wk),n:wk.length,hits,close,lbl,gain:r.length>=14?sc(wk)-sc(first):null}}
 function vMeals(){
  const fulls=['Still hungry','Content','Very full','Stuffed'];
- const recent=S.meals.slice().reverse().slice(0,12);const q=pQ.trim().toLowerCase();
+ const recent=S.meals.map((m,i)=>[m,i]).reverse().slice(0,12),FT=foodTally().slice(0,10);const q=pQ.trim().toLowerCase();
  const list=q?FOODS.filter(f=>f[0].toLowerCase().includes(q)):FOODS.filter(f=>f[1]===pSec);
  const sec=(k,l,cls)=>`<button type="button" class="ps ${cls} ${pSec===k?'sel':''}" data-act="psec" data-v="${k}"><b>${l}</b>${plate[k].length?`<span class="ics">${plate[k].map(icon).join('')}</span>`:''}<span>${plate[k].length?plate[k].map(esc).join(', '):'Tap to add'}</span></button>`;
  return `<div class="wrap" style="padding-top:calc(env(safe-area-inset-top,0px) + 24px)"><h1>Meals</h1><p class="mut" style="margin-top:6px">No calorie counting. Build your plate, then tell me how you feel.${rateOf(S.profile)>2?' Your goal is ambitious, so aim for 4 stars or more on most meals.':rateOf(S.profile)>1?' Aim for 4 stars on most meals.':''}</p>
@@ -937,9 +973,11 @@ function vMeals(){
  <div class="chips" style="margin-top:10px">${list.map(f=>`<button type="button" class="chip ${plate[pSec].includes(f[0])?'on':''}" data-act="padd" data-v="${esc(f[0])}">${icon(f[0])}${esc(f[0])}</button>`).join('')}${q&&!FOODS.some(f=>f[0].toLowerCase()===q)?`<button type="button" class="chip" data-act="pcustom">Add “${esc(pQ.trim())}”</button>`:''}</div>
  <p class="q">How healthy do you think it was?</p><div class="chips">${[1,2,3,4,5].map(n=>`<button type="button" class="chip ${youStars===n?'on':''}" data-act="you" data-v="${n}" aria-label="${n} stars">${'★'.repeat(n)}</button>`).join('')}</div>
  <p class="q">How full do you feel?</p><div class="two">${fulls.map(f=>`<button type="button" class="chip ${mealFull===f?'on':''}" data-act="mfull" data-v="${f}">${f}</button>`).join('')}</div>
+ <p class="q">How did it taste? <span class="mut" style="font-weight:400">(optional)</span></p>${faceRow('mmood',mealMood)}
  <button class="btn wide" style="margin-top:16px" data-act="rateplate">Rate my meal</button>${(mealKind||guessKind())!=='Snack'?`<button class="btn ghost wide" style="margin-top:8px" data-act="skipmeal" data-v="${mealKind||guessKind()}">I skipped ${(mealKind||guessKind()).toLowerCase()}</button>`:''}<p class="mut" id="mealErr" style="margin-top:8px"></p></div>
  ${lastMeal?`<div class="card" style="background:var(--o);color:var(--oink)"><p>${esc(lastMeal.text)}</p><div class="row sp" style="margin-top:6px"><span>Coach: <span class="stars onO" style="font-size:24px">${stars(lastMeal.stars)}</span> <b>${lastMeal.stars}</b></span>${lastMeal.you?`<span>You: ${'★'.repeat(lastMeal.you)}</span>`:''}</div><p style="margin-top:8px">${esc(lastMeal.note||'')}</p></div>`:''}
- <div class="card"><h3>Recent meals</h3>${recent.length?recent.map(m=>`<div class="meal"><span>${esc(m.text)}</span><span class="stars">${stars(m.stars)}</span><span class="mut">${ago(m.date)===0?'Today':ago(m.date)===1?'Yesterday':ago(m.date)+' days ago'} · ${esc(m.full)}</span></div>`).join(''):'<p class="mut" style="margin-top:6px">Your meals will show up here.</p>'}</div>
+ ${FT.length?`<div class="card"><h3>Your favorites</h3><p class="mut" style="margin-top:4px">What you eat most, and how it’s tasting. ${trackNote(FT,k=>k)}</p><div style="margin-top:6px">${trackRows(FT,k=>k)}</div></div>`:''}
+ <div class="card"><h3>Recent meals</h3>${recent.length?`<p class="mut" style="margin-top:4px">Logged one by accident? Remove it here.</p>`+recent.map(([m,i])=>`<div class="logrow"><span>${esc(m.text)} <span class="stars" style="font-size:15px">${stars(m.stars)}</span></span>${rmBtn('rmmeal',i)}<span class="mut" style="font-size:14px">${esc(m.kind||'')}${m.kind?' · ':''}${when(m.date)} · ${esc(m.full)} ${moodIc(m.mood)}</span></div>`).join(''):'<p class="mut" style="margin-top:6px">Your meals will show up here.</p>'}</div>
  <details class="card"><summary style="cursor:pointer"><b>My meal times</b> <span class="mut">for reminders</span></summary><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px">${['Breakfast','Lunch','Dinner'].map(k=>`<label class="mut" style="font-size:13px">${k}<input type="time" data-mt="${k}" value="${S.mealTimes[k]}"></label>`).join('')}</div><p class="mut" style="margin-top:8px;font-size:13px">At each meal time, the Today screen asks if you\u2019re ready to log. Phone notifications come once the app is hosted on GitHub.</p></details>
  <p class="mut" style="margin-top:12px">Plate sections follow USDA MyPlate. Stars are a rough guide, not a judgement.</p></div>`;
 }
@@ -1153,14 +1191,15 @@ function rPlayer(){
 function rFinish(){
  const feels=['Easy','Just right','Tough'];
  $('#over').innerHTML=`<div class="wrap" style="text-align:center"><div class="band" style="border-radius:22px;margin:16px 0 0;padding:32px 20px"><h1>${W.k==='agility'?'Agility test done!':W.test?'Test complete!':W.done?'Workout done!':'Good effort!'}</h1><p class="coach" style="margin:10px auto 0">${W.done?'You showed up and finished. That’s what builds results.':'Stopping early still counts. You moved today.'}</p><p style="font-family:'Chakra Petch';font-size:48px;font-weight:700;margin-top:14px">${W.mins} min</p></div>
- <h2 style="margin-top:26px">How did that feel?</h2><div class="ctrl" style="margin-top:12px">${feels.map(f=>`<button class="btn ghost" data-act="feel" data-v="${f}">${f}</button>`).join('')}</div>
+ ${W.test||W.k==='agility'?'':`<h2 style="margin-top:26px">Did you enjoy it?</h2>${faceRow('wmood',W.mood,1)}`}
+ <h2 style="margin-top:26px">${W.test||W.k==='agility'?'How did that feel?':'How hard was it?'}</h2><div class="ctrl" style="margin-top:12px">${feels.map(f=>`<button class="btn ghost" data-act="feel" data-v="${f}">${f}</button>`).join('')}</div>
  ${W.test?'<p class="mut" style="margin-top:12px">Pick one to save your numbers.</p>':''}${W.reps.some(r=>r.n!=null)?`<p class="mut" style="margin-top:16px">Reps logged: ${W.reps.filter(r=>r.n!=null).map(r=>MOVES[r.m].name+' '+r.n).join(', ')}</p>`:''}</div>`;
 }
 
 /* events */
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v;
- if(a==='tab'){tab=v;lastMeal=null;confirmClear=false;render();scrollTo(0,0)}
+ if(a==='tab'){tab=v;lastMeal=null;confirmClear=false;rmKey=null;render();scrollTo(0,0)}
  if(a==='setup')openSetup();
  if(a==='o'){const f=b.dataset.f;setP(O,f,['mpd','days','weeks','longWeeks'].includes(f)?+v:v);if(f==='overall'){const ok=GOALMETH[v]||[];O.methods=O.methods.filter(m=>ok.includes(m))}if(f==='weeks')O.lwTouched=O.lwTouched;rSetup()}
  if(a==='madd'){O.methods.push(v);rSetup()}
@@ -1190,7 +1229,7 @@ document.addEventListener('click',e=>{
  if(a==='rep'){W.repNow=Math.max(0,W.repNow+ +v);$('#repN').textContent=W.repNow}
  if(a==='repsave'){const r=W.reps[W.reps.length-1];if(r)r.n=W.repNow;b.textContent='Saved'}
  if(a==='rep'&&W&&W.test){const r=W.reps[W.reps.length-1];if(r)r.n=W.repNow;const sb=document.querySelector('[data-act=repsave]');if(sb)sb.textContent='Saved'}
- if(a==='feel'){if(W.k==='agility'){const r=W.reps[0];if(r&&r.n!=null){S.agi=S.agi||[];S.agi.push({date:today(),burpees:r.n})}}else if(W.test){const r={};W.reps.forEach(x=>{if(x.n!=null)r[x.m]=x.n});if(Object.keys(r).length){S.tests=S.tests||[];S.tests.push({date:today(),reps:r})}}else S.workouts.push({date:today(),plan:W.k,feel:v,mins:W.mins,reps:W.reps.filter(r=>r.n!=null)});save();$('#over').hidden=true;W=null;tab='today';render();say(v==='Tough'?'Tough means you’re growing. Next one I’ll ease it a little.':v==='Easy'?'Easy? Love it. We’ll push a bit more next time.':'Just right. That’s the sweet spot.')}
+ if(a==='feel'){if(W.k==='agility'){const r=W.reps[0];if(r&&r.n!=null){S.agi=S.agi||[];S.agi.push({date:today(),burpees:r.n})}}else if(W.test){const r={};W.reps.forEach(x=>{if(x.n!=null)r[x.m]=x.n});if(Object.keys(r).length){S.tests=S.tests||[];S.tests.push({date:today(),reps:r})}}else S.workouts.push({date:today(),plan:W.k,feel:v,mood:W.mood||null,mins:W.mins,reps:W.reps.filter(r=>r.n!=null)});save();$('#over').hidden=true;W=null;tab='today';render();say(v==='Tough'?'Tough means you’re growing. Next one I’ll ease it a little.':v==='Easy'?'Easy? Love it. We’ll push a bit more next time.':'Just right. That’s the sweet spot.')}
  if(a==='ideas'){genIdeas(v);render()}
  if(a==='showplan'){ideas={mode:'week',meals:S.plan.meals};render()}
  if(a==='swap'){const m=ideas.meals[+b.dataset.i];swapItem(m,+b.dataset.j);if(ideas.mode==='week'){S.plan={date:S.plan?S.plan.date:today(),meals:ideas.meals};save()}const op=[...document.querySelectorAll('#view details')].map(d=>d.open);render();document.querySelectorAll('#view details').forEach((d,k)=>{if(op[k])d.open=true})}
@@ -1203,7 +1242,11 @@ document.addEventListener('click',e=>{
  if(a==='pcustom'){const n=pQ.trim();if(n){plate[pSec].push(n);pQ=''}render()}
  if(a==='you'){youStars=+v;render()}
  if(a==='mfull'){mealFull=v;render()}
- if(a==='rateplate'){const it=plateItems();if(!it.length){$('#mealErr').textContent='Add something to your plate first.';return}if(!mealFull){$('#mealErr').textContent='Pick how full you feel.';return}const st=scorePlate(mealFull),note=plateNote(st,youStars,mealFull);lastMeal={date:today(),kind:mealKind||guessKind(),text:it.map(x=>x.n).join(', '),full:mealFull,stars:st,you:youStars||null,note,plate:JSON.parse(JSON.stringify(plate))};S.meals.push(lastMeal);save();plate={produce:[],protein:[],grain:[],dairy:[],extra:[],drink:[]};youStars=0;mealFull='';pSec='produce';mealKind=null;render();say(note)}
+ if(a==='mmood'){mealMood=mealMood===+v?0:+v;const sc=scrollY;render();scrollTo(0,sc)}
+ if(a==='wmood'&&W){W.mood=W.mood===+v?0:+v;rFinish()}
+ if(a==='rmmeal'||a==='rmwo'||a==='rmcar'){const sc=scrollY;if(rmKey!==a+v){rmKey=a+v;render();scrollTo(0,sc);return}
+  const arr=a==='rmmeal'?S.meals:a==='rmwo'?S.workouts:(S.cardio||[]),gone=arr.splice(+v,1)[0];rmKey=null;if(gone&&gone===lastMeal)lastMeal=null;save();render();scrollTo(0,sc)}
+ if(a==='rateplate'){const it=plateItems();if(!it.length){$('#mealErr').textContent='Add something to your plate first.';return}if(!mealFull){$('#mealErr').textContent='Pick how full you feel.';return}const st=scorePlate(mealFull),note=plateNote(st,youStars,mealFull);lastMeal={date:today(),kind:mealKind||guessKind(),text:it.map(x=>x.n).join(', '),full:mealFull,stars:st,you:youStars||null,mood:mealMood||null,note,plate:JSON.parse(JSON.stringify(plate))};S.meals.push(lastMeal);save();plate={produce:[],protein:[],grain:[],dairy:[],extra:[],drink:[]};youStars=0;mealFull='';mealMood=0;pSec='produce';mealKind=null;render();say(note)}
  if(a==='sw'){S[v]=!S[v];save();render()}
  if(a==='skin'){S.skin=v;save();render()}
 
